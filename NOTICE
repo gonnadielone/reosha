@@ -1,0 +1,13 @@
+Reosha Music
+============
+
+This project is a fork of Mochy Music, originally created by realidkroo.
+Upstream source: https://github.com/realidkroo/mochy-music
+
+Mochy Music and this fork are free software released under the GNU General
+Public License v3.0. See LICENSE for the full text.
+
+Reosha Music keeps the original copyright notices and credits of Mochy Music,
+ViviMusic, Metrolist and every other project this app is built on. Third-party
+components remain under their own licenses; see
+app/src/main/assets/licenses/third_party_notices.txt for details.

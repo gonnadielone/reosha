@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Experimental Settings -->
+    <string name="experimental_settings_title">Experimental</string>
+    <string name="experimental_import_sync_title">Import &amp; sync</string>
+    <string name="experimental_import_sync_desc">Bring playlists from other services, sync with YouTube, export a backup</string>
+    <string name="experimental_crossmix_tools_title">Crossmix test tools</string>
+    <string name="experimental_crossmix_tools_desc">Live status and a jump-to-mix button</string>
+    <string name="experimental_crossmix_tools_detail">Live status and a button that jumps to just before the next mix; also shown in Crossmix</string>
+    <string name="experimental_show_stream_source_title">Show where songs play from</string>
+    <string name="experimental_show_stream_source_desc">Banner showing each song\'s source and quality</string>
+    <string name="experimental_show_stream_source_detail">A banner at the top names each song\'s source: Apple Music, Monochrome or YouTube, and its quality</string>
+    <string name="experimental_force_playback_title">Force playback</string>
+    <string name="experimental_force_playback_desc">If a provider fails, try the next one</string>
+    <string name="experimental_force_playback_detail">Never stop on a song: if one provider can\'t play it, the next in the provider order does; if none can, it\'s skipped. A banner says which</string>
+    <string name="experimental_force_yt_blur_title">Force 1500 px YouTube blur</string>
+    <string name="experimental_force_yt_blur_desc">Override the 120 px default; may increase GPU load</string>
+    <string name="experimental_force_recap_title">Force show monthly recap</string>
+    <string name="experimental_force_recap_desc">Unlock the recap early</string>
+    <string name="experimental_force_recap_detail">Unlock the recap behind the Reosha card now, before the 3rd or 10 songs</string>
+    <string name="experimental_rewarp_title">Rewrap</string>
+    <string name="experimental_rewarp_desc">Preview your yearly listening story</string>
+    <string name="experimental_rewarp_detail">Opens your year in music as a story: your minutes, top artists, songs, album and genre, flowing from one page into the next</string>
+    <string name="experimental_big_disc_title">Big disc cover styles</string>
+    <string name="experimental_big_disc_desc">Unfinished — oversized discs that bleed off screen</string>
+    <string name="experimental_music_haptics_title">Music haptics</string>
+    <string name="experimental_music_haptics_desc">Vibrate to the beat — uses battery</string>
+    <string name="experimental_haptic_sensitivity_title">Haptics sensitivity</string>
+    <string name="experimental_haptic_sensitivity_low">Low</string>
+    <string name="experimental_haptic_sensitivity_medium">Medium</string>
+    <string name="experimental_haptic_sensitivity_high">High</string>
+    <string name="experimental_haptic_focus_title">Haptic focus</string>
+    <string name="experimental_haptic_focus_balance">Balance</string>
+    <string name="experimental_haptic_focus_vocal">Focus on vocal</string>
+    <string name="experimental_haptic_focus_vibe">Focus on vibe</string>
+    <string name="experimental_haptic_focus_bass">Focus on bass</string>
+    <string name="experimental_cipher_title">Cipher</string>
+    <string name="experimental_cipher_desc">Player script status, countdown and refresh</string>
+    <string name="experimental_playback_diagnostics_title">Playback diagnostics</string>
+    <string name="experimental_playback_diagnostics_desc">Which client served each track, and PoToken state</string>
+    <string name="experimental_repeat_setup_title">Repeat initial setup</string>
+    <string name="experimental_repeat_setup_desc">Re-run the setup wizard</string>
+
+    <!-- Cipher Settings -->
+    <string name="cipher_settings_title">Cipher</string>
+    <string name="cipher_status_not_loaded">Not loaded</string>
+    <string name="cipher_status_stale">Stale — refreshes on next playback</string>
+    <string name="cipher_status_ready">Ready</string>
+    <string name="cipher_card_description">YouTube signs its stream URLs with a player script that changes periodically. Reosha caches that script and re-downloads it automatically.</string>
+    <string name="cipher_player_id">Player ID</string>
+    <string name="cipher_last_updated">Last updated</string>
+    <string name="cipher_script_size">Script size</string>
+    <string name="cipher_script_size_kb">%1$d KB</string>
+    <string name="cipher_next_refresh">Next refresh</string>
+    <string name="cipher_due_now">Due now</string>
+    <string name="cipher_in_duration">in %1$s</string>
+    <string name="cipher_refreshing">Refreshing…</string>
+    <string name="cipher_refresh_now">Refresh now</string>
+    <string name="cipher_downloading_script">Downloading the latest player script</string>
+    <string name="cipher_rate_limited">Rate limited — try again in %1$s</string>
+    <plurals name="cipher_manual_refreshes_left">
+        <item quantity="one">%1$d manual refresh left</item>
+        <item quantity="other">%1$d manual refreshes left</item>
+    </plurals>
+    <string name="cipher_updated_to_player">Updated to player %1$s</string>
+    <string name="cipher_refresh_failed">Refresh failed — check your connection and try again</string>
+    <string name="cipher_clear_cached_title">Clear cached script</string>
+    <string name="cipher_clear_cached_desc">Forces a fresh download on the next stream</string>
+    <string name="cipher_cache_cleared_msg">Cached player script cleared</string>
+    <string name="cipher_duration_hms">%1$dh %2$02dm %3$02ds</string>
+    <string name="cipher_duration_ms">%1$dm %2$02ds</string>
+    <string name="cipher_duration_s">%1$ds</string>
+    <string name="cipher_duration_zero">0s</string>
+
+    <!-- Playback Diagnostics -->
+    <string name="playback_diagnostics_title">Playback diagnostics</string>
+    <string name="playback_potoken_ready">PoToken ready</string>
+    <string name="playback_no_potoken">No PoToken</string>
+    <string name="playback_last_stream">Last stream</string>
+    <string name="playback_copy_logs_title">Copy logs</string>
+    <string name="playback_copy_logs_desc">Copy the full playback log to the clipboard</string>
+    <string name="playback_logs_copied_toast">Playback log copied</string>
+    <string name="playback_clear_logs_title">Clear logs</string>
+    <string name="playback_clear_logs_desc">Discard everything captured so far</string>
+    <string name="playback_logs_empty">Nothing captured yet. Play a track and come back.</string>
+
+    <!-- Developer Playground -->
+    <string name="dev_playground_title">Developer playground</string>
+    <string name="dev_spaces_back_label">Dev Spaces</string>
+    <string name="dev_since_this_build">Since this build</string>
+    <string name="dev_since_build_subtitle">From when this build was made until today</string>
+    <string name="dev_new_reported_issues">new reported issues</string>
+    <string name="dev_new_resolved_issue">new resolved issue</string>
+    <string name="dev_commits">commits</string>
+    <string name="dev_releases">releases</string>
+    <string name="dev_in_total">In total</string>
+    <string name="dev_reported_issues">reported issues</string>
+    <string name="dev_resolved_issue">resolved issue</string>
+    <string name="dev_experimental_settings_bubble">Experimental settings</string>
+
+    <!-- Dev Repo Cards -->
+    <string name="dev_filter_all">All</string>
+    <string name="dev_filter_bug">Bug</string>
+    <string name="dev_filter_feature">Feature</string>
+    <string name="dev_filter_other">Other</string>
+    <string name="dev_repo_issues">Repo issues</string>
+    <string name="dev_couldnt_reach_github">Couldn\'t reach GitHub</string>
+    <string name="dev_no_open_issues">No open issues. Nice.</string>
+    <string name="dev_no_filtered_issues_open">No %1$s issues open.</string>
+    <string name="dev_showing_last_numbers">%1$s. Showing the last numbers.</string>
+    <string name="dev_resolved_header">Resolved</string>
+    <string name="dev_show_all_issues">Show all %1$d</string>
+    <string name="dev_try_again">Try again</string>
+    <string name="dev_time_today">today</string>
+    <string name="dev_time_yesterday">yesterday</string>
+    <string name="dev_time_days_ago">%1$dd ago</string>
+    <string name="dev_time_months_ago">%1$dmo ago</string>
+    <string name="dev_time_years_ago">%1$dy ago</string>
+
+</resources>
