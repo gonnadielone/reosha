@@ -1,19 +1,23 @@
-# Reosha-music 🎧✨
-A forked custom music player for red and yousha.
+# Reosha 🎧✨
 
----
+A custom, standalone music player built for Red and Yousha.
 
-### About
-**Reosha-music** is a private, customized fork of **Mochy Music**. i made this just for us to stream, search, and enjoy our favorite music together without any clutter or ads.
+## About
 
-### Features
-- Stream and search tracks effortlessly.
-- Synchronized live lyrics.
-- Clean, smooth dark UI.
-- Open source under GPL-3.0.
+**Reosha** is a personalized, distraction-free music player crafted just for us—built to stream, search, and share our favorite tracks together with zero ads or clutter.
 
-### Credits 💖
-Huge thanks to the original creators and open-source projects that made this possible:
-- **Mochy Music** / ViviMusic & Metrolist (Base app and framework)
-- **SimpMusic & LRCLib** (Lyrics providers)
-- **RiMusic / InnerTube** (YouTube Music API wrapper)
+## Features
+
+* **Effortless Streaming & Search:** Fast track discovery and smooth playback.
+* **Synchronized Live Lyrics:** Real-time, time-synced lyrics while you listen.
+* **Minimal Dark UI:** Clean, custom-styled interface tailored for everyday use.
+* **Custom Lyric & Card Sharing:** Export and share lyrics with personalized card and cinematic styles.
+* **Open Source:** Licensed under GPL-3.0.
+
+## Credits <3
+
+Built on the shoulders of incredible open-source projects and creators:
+
+* **Mochy Music / ViviMusic & Metrolist** — Core app architecture and framework
+* **SimpMusic & LRCLib** — Live lyrics providers
+* **RiMusic / InnerTube** — YouTube Music API integration
