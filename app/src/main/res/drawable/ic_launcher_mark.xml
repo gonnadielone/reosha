@@ -1,32 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- launcher foreground, icon new - transparent 9.svg at the size the old icon used -->
+<!-- launcher foreground, reosha symbol -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="292"
-    android:viewportHeight="292">
-    <group
-        android:translateX="28.5"
-        android:translateY="28.5">
-        <path
-            android:pathData="M163.5 96.3493C180.167 105.972 180.167 130.028 163.5 139.651L108 171.694C91.3333 181.316 70.5 169.288 70.5 150.043V85.9569C70.5 66.7119 91.3333 54.6838 108 64.3063L163.5 96.3493Z"
-            android:fillColor="#FFFFFF"
-            android:strokeColor="#212121"
-            android:strokeWidth="19"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M97 112L108.5 98L120 112"
-            android:fillColor="#00000000"
-            android:strokeColor="#212121"
-            android:strokeWidth="11"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M110.325 125C111.871 133.439 121.868 148.704 142.944 149.92"
-            android:fillColor="#00000000"
-            android:strokeColor="#212121"
-            android:strokeWidth="11"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-    </group>
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24.0"
+    android:viewportHeight="24.0"
+    android:tint="@android:color/white">
+
+    <!-- Thick Outer Ring (Radius 11 and 9) -->
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M12,1c-6.08,0 -11,4.92 -11,11s4.92,11,11,11s11,-4.92,11,-11S18.08,1,12,1z
+        M12,3c4.97,0 9,4.03 9,9s-4.03,9 -9,9s-9,-4.03 -9,-9S7.03,3,12,3z" />
+
+    <!-- Library Music Icon (Centered) -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M14.4,8.4v1.2h-1.2v3c0,0.66 -0.54,1.2 -1.2,1.2s-1.2,-0.54 -1.2,-1.2s0.54,-1.2 1.2,-1.2c0.22,0 0.42,0.06 0.6,0.17V8.4h0.6z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M15.6,16.8H7.2V8.4H6.6v9h9v-0.6z M17.4,6.6H8.4v9h9V6.6z M9,7.2h7.8v7.8H9V7.2z" />
+
 </vector>
