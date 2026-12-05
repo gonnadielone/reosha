@@ -229,7 +229,7 @@ fun ExperimentalSettingsScreen(navController: NavController) {
                             highlightKey = "Rewarp",
                             descriptionText = stringResource(R.string.experimental_rewarp_desc),
                             detail = stringResource(R.string.experimental_rewarp_detail),
-                            icon = painterResource(R.drawable.reosha_icon),
+                            icon = painterResource(R.drawable.ic_reosha_symbol),
                             iconShape = androidx.compose.foundation.shape.CircleShape,
                             onClick = { showRewarp = true },
                         )

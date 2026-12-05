@@ -163,7 +163,7 @@ internal fun BoxScope.ReoshaPhoneScreen() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(R.drawable.reosha_icon),
+            painter = painterResource(R.drawable.ic_reosha_symbol),
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.92f),
             modifier = Modifier

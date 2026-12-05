@@ -239,7 +239,7 @@ object ComposeToImage {
 
         canvas.drawOval(logoBoxRect, logoBgPaint)
 
-        val rawLogo = context.getDrawable(R.drawable.reosha_icon)?.toBitmap()
+        val rawLogo = context.getDrawable(R.drawable.ic_reosha_symbol)?.toBitmap()
         rawLogo?.let {
             val logoPaint = Paint().apply {
 

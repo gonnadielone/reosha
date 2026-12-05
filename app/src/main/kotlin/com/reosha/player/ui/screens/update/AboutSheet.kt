@@ -524,7 +524,7 @@ private fun ColumnScope.AboutSheetContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.reosha_icon),
+                        painter = painterResource(R.drawable.ic_reosha_symbol),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(38.dp),

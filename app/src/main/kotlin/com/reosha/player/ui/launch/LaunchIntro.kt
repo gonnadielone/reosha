@@ -466,7 +466,7 @@ private fun Density.placementAt(state: LaunchIntroState, size: IntSize): MarkPla
 
 /** the reosha symbol, drawn at any scale */
 private class LaunchMarkArt(context: Context) {
-    private val mark = ContextCompat.getDrawable(context, R.drawable.reosha_icon)!!.also {
+    private val mark = ContextCompat.getDrawable(context, R.drawable.ic_reosha_symbol)!!.also {
         it.setBounds(
             LayerBounds.left.toInt(), LayerBounds.top.toInt(),
             LayerBounds.right.toInt(), LayerBounds.bottom.toInt()
