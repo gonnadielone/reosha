@@ -336,7 +336,7 @@ fun ReoshaSettingsScreen(navController: NavController, pane: SettingsPane? = nul
             titleContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_reosha_mark),
+                        painter = painterResource(R.drawable.reosha_icon),
                         contentDescription = "Reosha",
                         tint = Color.Unspecified,
                         modifier = Modifier

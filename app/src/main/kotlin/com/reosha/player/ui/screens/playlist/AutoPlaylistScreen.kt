@@ -618,7 +618,7 @@ private fun LikedSourceSeparator(source: ImportSource?, modifier: Modifier = Mod
                     .background(colorResource(R.color.ic_launcher_background)),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_reosha_mark),
+                    painter = painterResource(R.drawable.reosha_icon),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(9.dp),

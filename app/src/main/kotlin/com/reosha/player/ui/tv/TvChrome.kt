@@ -59,7 +59,7 @@ import com.reosha.player.playback.PlayerConnection
 @Composable
 internal fun TvLogo(modifier: Modifier = Modifier) {
     Icon(
-        painter = painterResource(R.drawable.ic_reosha_mark),
+        painter = painterResource(R.drawable.reosha_icon),
         contentDescription = null,
         tint = Color.White,
         modifier = modifier.size(22.dp),

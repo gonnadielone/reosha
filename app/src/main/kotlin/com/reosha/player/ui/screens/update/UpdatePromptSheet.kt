@@ -118,7 +118,7 @@ fun UpdatePromptSheet(
                     .background(CardSurface)
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_reosha_mark),
+                    painter = painterResource(R.drawable.reosha_icon),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(52.dp),
