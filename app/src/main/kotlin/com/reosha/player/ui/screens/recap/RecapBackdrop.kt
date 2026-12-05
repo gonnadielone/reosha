@@ -534,7 +534,7 @@ internal fun RecapBackdropLayer(source: BackdropSource, giantSeconds: () -> Doub
 @Composable
 internal fun RecapWatermark(modifier: Modifier, bottom: Dp) {
     Icon(
-        painter = painterResource(R.drawable.reosha_icon),
+        painter = painterResource(R.drawable.ic_reosha_symbol),
         contentDescription = null,
         tint = Color.White.copy(alpha = 0.42f),
         modifier = modifier

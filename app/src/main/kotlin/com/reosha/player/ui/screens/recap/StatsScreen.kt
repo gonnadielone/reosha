@@ -373,7 +373,7 @@ fun StatsScreen(navController: NavController) {
         ) {
             Box(contentAlignment = Alignment.CenterStart) {
                 Icon(
-                    painter = painterResource(R.drawable.reosha_icon),
+                    painter = painterResource(R.drawable.ic_reosha_symbol),
                     contentDescription = "Reosha",
                     tint = Color.White,
                     modifier =

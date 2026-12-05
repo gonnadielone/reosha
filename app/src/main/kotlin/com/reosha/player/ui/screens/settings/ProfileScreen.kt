@@ -863,7 +863,7 @@ fun ProfileScreen(navController: NavController) {
 
             // ---- logo, and the greeting sliding into the bar beside it ----
             Icon(
-                painter = painterResource(R.drawable.reosha_icon),
+                painter = painterResource(R.drawable.ic_reosha_symbol),
                 contentDescription = "Reosha",
                 tint = Color.White,
                 modifier = Modifier
