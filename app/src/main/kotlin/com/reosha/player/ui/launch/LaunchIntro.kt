@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.PathParser
+import com.reosha.player.R
 import com.reosha.player.ui.component.BlurEffectCache
 import com.reosha.player.utils.AppIcon
 import kotlinx.coroutines.coroutineScope
