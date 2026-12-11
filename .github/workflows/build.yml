@@ -34,6 +34,15 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Restore Persistent Debug Keystore
+        run: |
+          mkdir -p ~/.android
+          if [ -n "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" ]; then
+            echo "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" | base64 -d > ~/.android/debug.keystore
+          else
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Restore Release Keystore
         run: |
           mkdir -p keystore
