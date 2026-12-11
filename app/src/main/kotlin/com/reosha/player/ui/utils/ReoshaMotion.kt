@@ -1,4 +1,4 @@
-// Unified iOS-calibrated physics spring tokens for fluid, interruptible motion across Mochy.
+// Unified iOS-calibrated physics spring tokens for fluid, interruptible motion across Reosha.
 package com.reosha.player.ui.utils
 
 import androidx.compose.animation.core.SpringSpec
@@ -6,7 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 
-internal object MochyMotion {
+internal object ReoshaMotion {
     /** Crisp, critically-damped iOS-style spring for sheets & overlays (no sluggish tail, preserves velocity). */
     val Sheet: SpringSpec<Float> = spring(
         dampingRatio = 0.92f,

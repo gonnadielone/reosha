@@ -54,7 +54,7 @@ private val OpenSpring = spring<Float>(dampingRatio = 0.84f, stiffness = 290f, v
 private val CloseSpring = spring<Float>(dampingRatio = 0.96f, stiffness = 340f, visibilityThreshold = 0.0005f)
 
 /** Switching straight from one page to the other, under a header that stays put. */
-private val SwitchSpring = com.reosha.player.ui.utils.MochyMotion.Morph
+private val SwitchSpring = com.reosha.player.ui.utils.ReoshaMotion.Morph
 
 /** A fling faster than this (progress per second) decides the direction on its own. */
 private const val FlingDecides = 1.4f
