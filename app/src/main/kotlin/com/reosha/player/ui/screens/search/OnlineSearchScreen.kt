@@ -249,20 +249,6 @@ fun OnlineSearchScreen(
             }
         }
 
-        if (false) items(emptyList(), key = { "person_${it.id}" }, contentType = { "person" }) { person ->
-            com.reosha.player.ui.screens.social.PersonRow(
-                person = person,
-                isMe = false,
-                onOpen = {
-                    onDismiss()
-                    navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
-                },
-                onFollow = { {} },
-                modifier = Modifier.animateItem(),
-                textColor = MaterialTheme.colorScheme.onSurface,
-                softColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
 
         if (false) {
             item(key = "people_bottom_spacer") {
