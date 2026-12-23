@@ -1009,7 +1009,6 @@ class MusicService :
         val cameBack = visible && !appInForegroundFlow.value
         appInForegroundFlow.value = visible
         updateFinePositionWake()
-        if (cameBack) publishPresence()
     }
 
     private val screenStateReceiver = object : android.content.BroadcastReceiver() {
@@ -1337,7 +1336,6 @@ class MusicService :
                 val applied = com.reosha.player.songedit.SongEdits.applyTo(raw)
                 if (currentMediaMetadata.value != applied) {
                     currentMediaMetadata.value = applied
-                    publishPresence()
                 }
             }
         }
@@ -1580,10 +1578,8 @@ class MusicService :
              secondaryPlayer?.setOffloadEnabled(useOffload)
         }
 
-        currentSong.collect(scope) { publishPresence() }
         streamFacts.map { facts -> player.currentMediaItem?.mediaId?.let { facts[it] } }
             .distinctUntilChanged()
-            .collect(scope) { publishPresence() }
 
         dataStore.data
             .map { prefs ->
@@ -3880,7 +3876,6 @@ class MusicService :
                 Player.EVENT_POSITION_DISCONTINUITY,
             )
         ) {
-            publishPresence()
         }
 
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
@@ -4016,7 +4011,6 @@ class MusicService :
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
         super.onPlaybackParametersChanged(playbackParameters)
         if (!crossmixDirector.isTransitioning) scheduleCrossfade()
-        publishPresence()
     }
 
     private fun getHttpResponseCode(error: PlaybackException): Int? {
@@ -4521,31 +4515,10 @@ class MusicService :
             scope.launch {
                 val url = withContext(Dispatchers.IO) { CatalogBackend.artist(artist.id).getOrNull()?.artist?.thumbnail } ?: return@launch
                 artistPhotos[artist.id] = url
-                publishPresence()
             }
         }
         return null
     }
-                mediaId = metadata.id,
-                title = metadata.title,
-                artist = metadata.artists.joinToString { it.name },
-                album = metadata.album?.title?.takeIf { it.isNotBlank() } ?: song?.song?.albumName?.takeIf { it.isNotBlank() },
-                artworkUrl = metadata.thumbnailUrl,
-                artistArtworkUrl = song?.artists?.firstNotNullOfOrNull { it.thumbnailUrl }
-                    ?: if (presenceActive) artistPhotoFor(song?.artists) else null,
-                durationMs = player.duration.takeIf { it > 0 } ?: (metadata.duration * 1000L),
-                positionMs = player.currentPosition,
-                readAtMs = System.currentTimeMillis(),
-                speed = player.playbackParameters.speed,
-                // buffering with play pressed still counts as playing, so the status doesn't flicker
-                isPlaying = player.playWhenReady,
-                quality = facts?.describe(song?.format?.takeIf { !facts.fromModule }),
-                isYouTube = song?.song?.isLocal != true && metadata.localUri == null,
-            ),
-        )
-    }
-
-    // true when the cache has every byte asked for, so a finished download plays offline instead of going online
     private fun holdsWhole(cache: SimpleCache, mediaId: String, dataSpec: DataSpec): Boolean {
         if (!cache.isCached(mediaId, dataSpec.position, 1L)) return false
         val length = requiredCachedBytes(dataSpec.position, dataSpec.length) {
