@@ -51,7 +51,7 @@ class SocialProfileViewModel @Inject constructor(
         when {
             me != null && isMine(me) -> ProfileLoad.Ready(me)
             // your own profile with nobody signed in
-            handle == MeHandle && account !is SocialAccount.Connecting -> ProfileLoad.Missing
+            handle == MeHandle -> ProfileLoad.Missing
             else -> loaded
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileLoad.Loading)

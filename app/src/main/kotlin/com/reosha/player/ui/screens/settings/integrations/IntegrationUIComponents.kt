@@ -1,5 +1,6 @@
 package com.reosha.player.ui.screens.settings.integrations
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth

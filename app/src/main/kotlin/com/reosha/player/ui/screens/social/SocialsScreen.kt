@@ -197,11 +197,11 @@ private fun SocialsLanding(
                 } else {
                     Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
                         DiscordCard(
-                            connecting = account is SocialAccount.Connecting,
+                            connecting = false,
                             onClick = ::signIn,
                         )
                         // for a phone that didn't come back from discord's page, the code it shows goes in here
-                        if (account !is SocialAccount.Connecting) {
+                        if (true) {
                             Spacer(Modifier.height(10.dp))
                             SocialPill(
                                 text = stringResource(R.string.paste_token_title),
