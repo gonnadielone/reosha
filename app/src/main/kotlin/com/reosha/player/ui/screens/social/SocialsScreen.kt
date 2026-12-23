@@ -247,7 +247,7 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
         if (connecting) {
             CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
         } else {
-            Icon(painterResource(R.drawable.discord), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+            Icon(painterResource(R.drawable.person), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
         }
         SocialText(stringResource(if (connecting) R.string.socials_connecting else R.string.socials_login_discord), 15.sp)
     }
