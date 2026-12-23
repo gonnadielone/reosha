@@ -1,17 +1,17 @@
 // MixItEngineTest.kt
 
-package com.mochyy.mochymusic.mixit
+package com.reosha.player.mixit
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
-import com.mochyy.mochymusic.crossmix.CrossmixRole
-import com.mochyy.mochymusic.crossmix.FxParams
-import com.mochyy.mochymusic.crossmix.StreamingTrackAnalyzer
-import com.mochyy.mochymusic.crossmix.TrackAnalysis
-import com.mochyy.mochymusic.crossmix.WaveformRateHz
-import com.mochyy.mochymusic.db.entities.PlaylistTransition
-import com.mochyy.mochymusic.playback.audio.CrossmixTransitionAudioProcessor
-import com.mochyy.mochymusic.ui.mixit.waveformBarNorms
+import com.reosha.player.crossmix.CrossmixRole
+import com.reosha.player.crossmix.FxParams
+import com.reosha.player.crossmix.StreamingTrackAnalyzer
+import com.reosha.player.crossmix.TrackAnalysis
+import com.reosha.player.crossmix.WaveformRateHz
+import com.reosha.player.db.entities.PlaylistTransition
+import com.reosha.player.playback.audio.CrossmixTransitionAudioProcessor
+import com.reosha.player.ui.mixit.waveformBarNorms
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -322,7 +322,7 @@ class MixItEngineTest {
         processor.arm(
             CrossmixTransitionAudioProcessor.Script(
                 role = role,
-                style = com.mochyy.mochymusic.crossmix.CrossmixStyle.SilkBlend,
+                style = com.reosha.player.crossmix.CrossmixStyle.SilkBlend,
                 variation = 0,
                 lengthBeats = lengthBeats,
                 swapBeat = lengthBeats * spec.swapFrac,
@@ -586,7 +586,7 @@ class MixItEngineTest {
         assertEquals(-4f, rawT2Plan.inStartBeat, 0.01f)
 
         // Case 1: T1 is 2s (ends on Song 2 at 3:34 = 214_000ms) -> full 2s pre-roll fits inside [3:34, 3:36]!
-        val fitAfter2s = com.mochyy.mochymusic.playback.CrossmixDirector.fitCustomPreRoll(
+        val fitAfter2s = com.reosha.player.playback.CrossmixDirector.fitCustomPreRoll(
             plan = rawT2Plan,
             currentPositionMs = 210_000L, // Song 2 promoted at 3:30
             prevIncomingEndMs = (t1In + 2_000L).toDouble(),
@@ -596,7 +596,7 @@ class MixItEngineTest {
         assertEquals(t2In.toDouble(), fitAfter2s.inMediaAt(0f), 1.0)
 
         // Case 2: T1 is 3s (ends on Song 2 at 3:35 = 215_000ms) -> pre-roll shrinks to 2 beats (1s) so T1 isn't cut
-        val fitAfter3s = com.mochyy.mochymusic.playback.CrossmixDirector.fitCustomPreRoll(
+        val fitAfter3s = com.reosha.player.playback.CrossmixDirector.fitCustomPreRoll(
             plan = rawT2Plan,
             currentPositionMs = 210_000L,
             prevIncomingEndMs = (t1In + 3_000L).toDouble(),
@@ -607,7 +607,7 @@ class MixItEngineTest {
 
         // Case 3: T1 is 4s (3:32..3:36) or 8s (3:32..3:40, overlapping T2) -> pre-roll shrinks to 0 beats
         for (t1Dur in listOf(4_000L, 8_000L)) {
-            val fitTight = com.mochyy.mochymusic.playback.CrossmixDirector.fitCustomPreRoll(
+            val fitTight = com.reosha.player.playback.CrossmixDirector.fitCustomPreRoll(
                 plan = rawT2Plan,
                 currentPositionMs = 210_000L,
                 prevIncomingEndMs = (t1In + t1Dur).toDouble(),
@@ -618,7 +618,7 @@ class MixItEngineTest {
         }
 
         // Case 4: User seeks to 1s before outStartMs -> pre-roll shrinks instead of aborting
-        val fitAfterSeek = com.mochyy.mochymusic.playback.CrossmixDirector.fitCustomPreRoll(
+        val fitAfterSeek = com.reosha.player.playback.CrossmixDirector.fitCustomPreRoll(
             plan = rawT2Plan,
             currentPositionMs = t2Out - 1_000L,
             prevIncomingEndMs = null,
@@ -629,19 +629,19 @@ class MixItEngineTest {
         )
 
         // PlayAt compensates for residual beat-lock delay carried on outgoing from T1
-        val basePlayAt = com.mochyy.mochymusic.playback.CrossmixDirector.computePlayAtMs(fitAfter2s, 60.0, 70.0, 1f, 0.0)
-        val delayedPlayAt = com.mochyy.mochymusic.playback.CrossmixDirector.computePlayAtMs(fitAfter2s, 60.0, 70.0, 1f, 45.0)
+        val basePlayAt = com.reosha.player.playback.CrossmixDirector.computePlayAtMs(fitAfter2s, 60.0, 70.0, 1f, 0.0)
+        val delayedPlayAt = com.reosha.player.playback.CrossmixDirector.computePlayAtMs(fitAfter2s, 60.0, 70.0, 1f, 45.0)
         assertEquals(basePlayAt + 45.0, delayedPlayAt, 0.01)
 
         // Analysis budget reserves room for buffering on tight chained transitions
-        val tightBudget = com.mochyy.mochymusic.playback.CrossmixDirector.customAnalysisBudgetMs(
+        val tightBudget = com.reosha.player.playback.CrossmixDirector.customAnalysisBudgetMs(
             outStartMs = t2Out,
             currentPositionMs = 210_000L, // 6s away
             speed = 1f,
             testJump = false,
         )
         assertEquals(1_500L, tightBudget)
-        val longBudget = com.mochyy.mochymusic.playback.CrossmixDirector.customAnalysisBudgetMs(
+        val longBudget = com.reosha.player.playback.CrossmixDirector.customAnalysisBudgetMs(
             outStartMs = t1Out,
             currentPositionMs = 0L,
             speed = 1f,
@@ -686,7 +686,7 @@ class MixItEngineTest {
         processor.arm(
             CrossmixTransitionAudioProcessor.Script(
                 role = CrossmixRole.Incoming,
-                style = com.mochyy.mochymusic.crossmix.CrossmixStyle.SilkBlend,
+                style = com.reosha.player.crossmix.CrossmixStyle.SilkBlend,
                 variation = 0,
                 lengthBeats = 8f,
                 swapBeat = 4f,
@@ -721,7 +721,7 @@ class MixItEngineTest {
                 processor.arm(
                     CrossmixTransitionAudioProcessor.Script(
                         role = CrossmixRole.Outgoing,
-                        style = com.mochyy.mochymusic.crossmix.CrossmixStyle.SilkBlend,
+                        style = com.reosha.player.crossmix.CrossmixStyle.SilkBlend,
                         variation = 0,
                         lengthBeats = 8f,
                         swapBeat = 4f,
@@ -799,7 +799,7 @@ class MixItEngineTest {
         processor.arm(
             CrossmixTransitionAudioProcessor.Script(
                 role = CrossmixRole.Outgoing,
-                style = com.mochyy.mochymusic.crossmix.CrossmixStyle.SilkBlend,
+                style = com.reosha.player.crossmix.CrossmixStyle.SilkBlend,
                 variation = 0,
                 lengthBeats = 8f,
                 swapBeat = 4f,
@@ -831,7 +831,7 @@ class MixItEngineTest {
         processor.arm(
             CrossmixTransitionAudioProcessor.Script(
                 role = CrossmixRole.Outgoing,
-                style = com.mochyy.mochymusic.crossmix.CrossmixStyle.SilkBlend,
+                style = com.reosha.player.crossmix.CrossmixStyle.SilkBlend,
                 variation = 0,
                 lengthBeats = 8f,
                 swapBeat = 4f,

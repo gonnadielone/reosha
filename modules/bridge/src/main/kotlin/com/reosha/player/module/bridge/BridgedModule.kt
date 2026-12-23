@@ -1,39 +1,96 @@
-// reosha's side of the bridge: a module that came with its own code, every call crossing as json and coming back the same way
+// mochy's side of the bridge: wraps any code module or .mochypck provider so every call crosses safely as json
 
 package com.reosha.player.module.bridge
 
 import com.reosha.player.module.AccountState
+import com.reosha.player.module.CanvasModule
+import com.reosha.player.module.CatalogModule
+import com.reosha.player.module.CatalogSessionConfig
+import com.reosha.player.module.CoverModule
 import com.reosha.player.module.DiagnosticStep
+import com.reosha.player.module.ExtendedMetadataModule
+import com.reosha.player.module.IntegrationAlbum
+import com.reosha.player.module.IntegrationCapability
+import com.reosha.player.module.IntegrationCategory
+import com.reosha.player.module.IntegrationHistoryEntry
+import com.reosha.player.module.IntegrationPlaylist
+import com.reosha.player.module.IntegrationProfile
+import com.reosha.player.module.IntegrationSearchResult
+import com.reosha.player.module.IntegrationShelf
+import com.reosha.player.module.IntegrationTopStats
+import com.reosha.player.module.IntegrationTrack
 import com.reosha.player.module.ItemListModule
 import com.reosha.player.module.ItemsAdded
 import com.reosha.player.module.LicenseServer
 import com.reosha.player.module.LookModule
 import com.reosha.player.module.LyricsModule
 import com.reosha.player.module.MODULE_API_VERSION
-import com.reosha.player.module.MetadataModule
 import com.reosha.player.module.ModuleArt
 import com.reosha.player.module.ModuleChoice
 import com.reosha.player.module.ModuleField
 import com.reosha.player.module.ModuleFields
+import com.reosha.player.module.ModuleIdentity
 import com.reosha.player.module.ModuleHost
 import com.reosha.player.module.ModuleItem
 import com.reosha.player.module.ModuleServer
+import com.reosha.player.module.MultiLyricsModule
 import com.reosha.player.module.ResolveResult
+import com.reosha.player.module.ResolvedLinkResult
 import com.reosha.player.module.ServerListModule
 import com.reosha.player.module.ServerProblem
+import com.reosha.player.module.ServiceIntegrationModule
 import com.reosha.player.module.SourceModule
 import com.reosha.player.module.TrackMetadata
 import com.reosha.player.module.TrackQuery
-import com.reosha.player.module.bridge.Wire.text
 import com.reosha.player.module.bridge.shared.BridgeReply
 import com.reosha.player.module.bridge.shared.BridgeResponse
 import com.reosha.player.module.bridge.shared.HostBridge
 import com.reosha.player.module.bridge.shared.ModuleBridge
 import com.reosha.player.module.bridge.shared.SurfaceBridge
+import com.reosha.player.module.catalog.AccountInfo
+import com.reosha.player.module.catalog.CatalogAccount
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.AlbumPage
+import com.reosha.player.module.catalog.ArtistEditorial
+import com.reosha.player.module.catalog.ArtistItemsContinuationPage
+import com.reosha.player.module.catalog.ArtistItemsPage
+import com.reosha.player.module.catalog.ArtistPage
+import com.reosha.player.module.catalog.BackendAudioStream
+import com.reosha.player.module.catalog.BackendVideoStreams
+import com.reosha.player.module.catalog.BrowseEndpoint
+import com.reosha.player.module.catalog.BrowseResult
+import com.reosha.player.module.catalog.CanvasArtwork
+import com.reosha.player.module.catalog.CaptionCue
+import com.reosha.player.module.catalog.CaptionTrackInfo
+import com.reosha.player.module.catalog.ChartsPage
+import com.reosha.player.module.catalog.CoverCandidate
+import com.reosha.player.module.catalog.ExplorePage
+import com.reosha.player.module.catalog.HistoryPage
+import com.reosha.player.module.catalog.HomePage
+import com.reosha.player.module.catalog.LibraryContinuationPage
+import com.reosha.player.module.catalog.LibraryPage
+import com.reosha.player.module.catalog.LyricsProviderDescriptor
+import com.reosha.player.module.catalog.MediaInfo
+import com.reosha.player.module.catalog.MoodAndGenres
+import com.reosha.player.module.catalog.NextResult
+import com.reosha.player.module.catalog.PlaylistContinuationPage
+import com.reosha.player.module.catalog.PlaylistPage
+import com.reosha.player.module.catalog.RelatedPage
+import com.reosha.player.module.catalog.SearchFilter
+import com.reosha.player.module.catalog.SearchResult
+import com.reosha.player.module.catalog.SearchSuggestions
+import com.reosha.player.module.catalog.SearchSummaryPage
+import com.reosha.player.module.catalog.SongDetailBundle
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.StreamTrackingInfo
+import com.reosha.player.module.catalog.VideoCaptionsInfo
+import com.reosha.player.module.catalog.WatchEndpoint
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -43,17 +100,45 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.io.encoding.Base64
 
-// songs, lyrics, song facts, a look, pictures and settings are always here and only asked for when the module has them; servers and items need a subclass, since the page checks for those by type
+// core features plus byos pack capabilities (catalog, multi-lyrics, cover, canvas, extended metadata) are gated by adds and about flags
 open class BridgedModule private constructor(private val bridge: ModuleBridge, about: Wire.About) :
-    SourceModule, LyricsModule, LookModule, MetadataModule, ModuleArt, ModuleFields {
+    SourceModule,
+    LyricsModule,
+    MultiLyricsModule,
+    LookModule,
+    ExtendedMetadataModule,
+    CatalogModule,
+    CoverModule,
+    CanvasModule,
+    ServiceIntegrationModule,
+    ModuleArt,
+    ModuleFields,
+    ModuleIdentity {
 
     override val info = about.info
     override val adds = about.adds
     override val signIn = about.signIn
     override val icon = about.icon
     override val banner = about.banner
+    override val category = about.category
+    override val subcategory = about.subcategory
+    override val flairs = about.flairs
     val itemsLabel: String = about.itemsLabel
     val itemsAbout: String = about.itemsAbout
+
+    val supportsLibExpose = about.libExpose
+
+    suspend fun startPlaylistSync() {
+        if (supportsLibExpose) call("libExpose.start")
+    }
+
+    val supportsCatalog: Boolean = about.isCatalog
+    val supportsMultiLyrics: Boolean = about.isMultiLyrics
+    val supportsCover: Boolean = about.isCover
+    val supportsCanvas: Boolean = about.isCanvas
+    val supportsExtendedMetadata: Boolean = about.isExtendedMetadata
+    val supportsServiceIntegration: Boolean = about.isServiceIntegration
+    override val integrationCapabilities: Set<IntegrationCapability> = about.integrationCapabilities
 
     /** live framebuffer surface when the zip's code implements SurfaceModule; null for older or non-surface zips */
     val surface: SurfaceBridge? = (bridge as? SurfaceBridge)?.takeIf { runCatching { it.hasSurface() }.getOrDefault(false) }
@@ -62,22 +147,25 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     override fun attach(host: ModuleHost) = bridge.attach(HostEnd(host))
 
-    override fun accountState(): AccountState = Wire.accountFrom(ask("accountState"))
+    // a pack whose sandbox died or got muddled can't say, so it reads as wanting a new sign in rather than crashing whoever asked
+    override fun accountState(): AccountState =
+        runCatching { Wire.accountFrom(ask("accountState")) }.getOrElse { AccountState.Expired(StoppedAnswering) }
 
-    override fun onSignInHeader(name: String, value: String, url: String): Boolean =
+    override fun onSignInHeader(name: String, value: String, url: String): Boolean = runCatching {
         (ask("onSignInHeader", buildJsonObject {
             put("name", name)
             put("value", value)
             put("url", url)
         }) as? JsonPrimitive)?.contentOrNull == "true"
+    }.getOrDefault(false)
 
     override suspend fun verifyAccount(): AccountState = Wire.accountFrom(call("verifyAccount"))
 
     override fun signOut() {
-        ask("signOut")
+        runCatching { ask("signOut") }
     }
 
-    override val choices: List<ModuleChoice> get() = Wire.choicesFrom(ask("choices"))
+    override val choices: List<ModuleChoice> get() = runCatching { Wire.choicesFrom(ask("choices")) }.getOrDefault(emptyList())
 
     override suspend fun resolve(track: TrackQuery, picks: Map<String, String>): ResolveResult =
         Wire.resultFrom(call("resolve", songArgs(track, picks)), ::license)
@@ -88,19 +176,463 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     override suspend fun lyrics(track: TrackQuery): String? =
         (call("lyrics", buildJsonObject { put("track", Wire.trackToJson(track)) }) as? JsonPrimitive)?.contentOrNull
 
+    override val lyricsProviders: List<LyricsProviderDescriptor>
+        get() = if (!supportsMultiLyrics) emptyList() else runCatching {
+            Wire.decodeOrDefault<List<LyricsProviderDescriptor>>(ask("lyricsProviders"), emptyList())
+        }.getOrDefault(emptyList())
+
+    override suspend fun lyricsFrom(providerId: String, track: TrackQuery): String? =
+        (call("lyricsFrom", buildJsonObject {
+            put("providerId", providerId)
+            put("track", Wire.trackToJson(track))
+        }) as? JsonPrimitive)?.contentOrNull
+
     override suspend fun metadata(track: TrackQuery): TrackMetadata? =
         Wire.metadataFrom(call("metadata", buildJsonObject { put("track", Wire.trackToJson(track)) }))
 
-    override val look: Map<String, String> get() = Wire.mapFrom(ask("look"))
+    override suspend fun songDetailBundle(track: TrackQuery): SongDetailBundle? =
+        if (!supportsExtendedMetadata) null else Wire.decodeOrNull(call("songDetailBundle", buildJsonObject { put("track", Wire.trackToJson(track)) }))
 
-    // a module packed before fields existed doesn't know the call, and that just means it has none
+    override suspend fun albumAbout(albumTitle: String, artistName: String?): String? =
+        if (!supportsExtendedMetadata) null else (call("albumAbout", buildJsonObject {
+            put("albumTitle", albumTitle)
+            put("artistName", artistName)
+        }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun artistGenre(artistName: String): String? =
+        if (!supportsExtendedMetadata) null else (call("artistGenre", buildJsonObject { put("artistName", artistName) }) as? JsonPrimitive)?.contentOrNull
+
+    override val look: Map<String, String> get() = runCatching { Wire.mapFrom(ask("look")) }.getOrDefault(emptyMap())
+
     override val fields: List<ModuleField> get() = runCatching { Wire.fieldsFrom(ask("fields")) }.getOrDefault(emptyList())
 
     override fun onFields(values: Map<String, String>) {
         runCatching { ask("onFields", buildJsonObject { put("values", Wire.mapToJson(values)) }) }
     }
 
-    val servers: List<ModuleServer> get() = Wire.serversFrom(ask("servers"))
+    // ---- cover and canvas ----
+
+    override suspend fun searchCovers(track: TrackQuery): List<CoverCandidate> =
+        if (!supportsCover) emptyList() else Wire.decodeOrDefault(call("searchCovers", buildJsonObject { put("track", Wire.trackToJson(track)) }), emptyList())
+
+    override suspend fun resolveArtistImage(artistName: String, artistId: String?): String? =
+        if (!supportsCover) null else (call("resolveArtistImage", buildJsonObject {
+            put("artistName", artistName)
+            put("artistId", artistId)
+        }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun canvasForTrack(
+        track: TrackQuery,
+        preferredOrder: List<String>,
+        allowSpotify: Boolean,
+        storefront: String,
+    ): CanvasArtwork? = if (!supportsCanvas) null else Wire.decodeOrNull(
+        call("canvasForTrack", buildJsonObject {
+            put("track", Wire.trackToJson(track))
+            put("preferredOrder", Wire.strings(preferredOrder))
+            put("allowSpotify", allowSpotify)
+            put("storefront", storefront)
+        }),
+    )
+
+    override suspend fun artistEditorial(artistName: String): ArtistEditorial? =
+        if (!supportsCanvas) null else Wire.decodeOrNull(call("artistEditorial", buildJsonObject { put("artistName", artistName) }))
+
+    override suspend fun artistVideoCanvas(track: TrackQuery): CanvasArtwork? =
+        if (!supportsCanvas) null else Wire.decodeOrNull(call("artistVideoCanvas", buildJsonObject { put("track", Wire.trackToJson(track)) }))
+
+    override fun warmUpCanvas() {
+        if (supportsCanvas) runCatching { ask("warmUpCanvas") }
+    }
+
+    override fun forgetCanvasSession() {
+        if (supportsCanvas) runCatching { ask("forgetCanvasSession") }
+    }
+
+    override fun hasSpotifyCanvasSession(): Boolean =
+        supportsCanvas && runCatching { (ask("hasSpotifyCanvasSession") as? JsonPrimitive)?.booleanOrNull == true }.getOrDefault(false)
+
+    override fun trimCanvasMemory() {
+        if (supportsCanvas) runCatching { ask("trimCanvasMemory") }
+    }
+
+    // ---- catalog backend ----
+
+    override fun configureSession(config: CatalogSessionConfig) {
+        if (supportsCatalog) runCatching { ask("configureSession", buildJsonObject { put("config", Wire.encode(config)) }) }
+    }
+
+    override fun currentVisitorData(): String? =
+        if (!supportsCatalog) null else runCatching { (ask("currentVisitorData") as? JsonPrimitive)?.contentOrNull }.getOrNull()
+
+    override fun hasSessionToken(): Boolean =
+        supportsCatalog && runCatching { (ask("hasSessionToken") as? JsonPrimitive)?.booleanOrNull == true }.getOrDefault(false)
+
+    override suspend fun refreshVisitorData(): String? =
+        if (!supportsCatalog) null else (call("refreshVisitorData") as? JsonPrimitive)?.contentOrNull
+
+    override fun clearGuestSession() {
+        if (supportsCatalog) runCatching { ask("clearGuestSession") }
+    }
+
+    override suspend fun prewarm() {
+        if (supportsCatalog) runCatching { call("prewarm") }
+    }
+
+    override fun trimMemory() {
+        if (supportsCatalog) runCatching { ask("trimMemory") }
+        if (supportsServiceIntegration) runCatching { ask("trimIntegrationMemory") }
+    }
+
+    // ---- service integration ----
+
+    override fun profile(): IntegrationProfile? =
+        if (!supportsServiceIntegration) null else runCatching { Wire.decodeOrNull<IntegrationProfile>(ask("integrationProfile")) }.getOrNull()
+
+    override fun shareUrlFor(kind: String, id: String): String? =
+        if (!supportsServiceIntegration) null else runCatching {
+            (ask("integrationShareUrlFor", buildJsonObject {
+                put("kind", kind)
+                put("id", id)
+            }) as? JsonPrimitive)?.contentOrNull
+        }.getOrNull()
+
+    override suspend fun playlists(limit: Int): List<IntegrationPlaylist> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationPlaylists", buildJsonObject { put("limit", limit) }),
+            emptyList(),
+        )
+
+    override suspend fun playlistTracks(playlist: IntegrationPlaylist): List<IntegrationTrack> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationPlaylistTracks", buildJsonObject { put("playlist", Wire.encode(playlist)) }),
+            emptyList(),
+        )
+
+    override suspend fun savedAlbums(limit: Int): List<IntegrationAlbum> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationSavedAlbums", buildJsonObject { put("limit", limit) }),
+            emptyList(),
+        )
+
+    override suspend fun albumTracks(album: IntegrationAlbum): List<IntegrationTrack> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationAlbumTracks", buildJsonObject { put("album", Wire.encode(album)) }),
+            emptyList(),
+        )
+
+    override suspend fun listeningHistory(limit: Int): List<IntegrationHistoryEntry> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationListeningHistory", buildJsonObject { put("limit", limit) }),
+            emptyList(),
+        )
+
+    override suspend fun resolveLink(url: String): ResolvedLinkResult? =
+        if (!supportsServiceIntegration) null else Wire.decodeOrNull(
+            call("integrationResolveLink", buildJsonObject { put("url", url) }),
+        )
+
+    override suspend fun search(query: String, limit: Int): IntegrationSearchResult =
+        if (!supportsServiceIntegration) IntegrationSearchResult() else Wire.decodeOrDefault(
+            call("integrationSearch", buildJsonObject {
+                put("query", query)
+                put("limit", limit)
+            }),
+            IntegrationSearchResult(),
+        )
+
+    override suspend fun personalizedShelves(): List<IntegrationShelf> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationPersonalizedShelves"),
+            emptyList(),
+        )
+
+    override suspend fun categories(): List<IntegrationCategory> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationCategories"),
+            emptyList(),
+        )
+
+    override suspend fun recommendations(
+        seedTracks: List<String>,
+        seedArtists: List<String>,
+        limit: Int,
+    ): List<IntegrationTrack> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationRecommendations", buildJsonObject {
+                put("seedTracks", Wire.strings(seedTracks))
+                put("seedArtists", Wire.strings(seedArtists))
+                put("limit", limit)
+            }),
+            emptyList(),
+        )
+
+    override suspend fun topStats(timeRange: String, limit: Int): IntegrationTopStats =
+        if (!supportsServiceIntegration) IntegrationTopStats(timeRange) else Wire.decodeOrDefault(
+            call("integrationTopStats", buildJsonObject {
+                put("timeRange", timeRange)
+                put("limit", limit)
+            }),
+            IntegrationTopStats(timeRange),
+        )
+
+    override suspend fun matchTrackLink(
+        title: String,
+        artists: List<String>,
+        album: String?,
+        durationMs: Long?,
+        isrc: String?,
+    ): String? =
+        if (!supportsServiceIntegration) null else (call("integrationMatchTrackLink", buildJsonObject {
+            put("title", title)
+            put("artists", Wire.strings(artists))
+            album?.let { put("album", it) }
+            durationMs?.let { put("durationMs", it) }
+            isrc?.let { put("isrc", it) }
+        }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean =
+        supportsServiceIntegration && (call("integrationSetTrackLiked", buildJsonObject {
+            put("trackId", trackId)
+            put("liked", liked)
+        }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun createServicePlaylist(name: String, description: String?): IntegrationPlaylist? =
+        if (!supportsServiceIntegration) null else Wire.decodeOrNull(
+            call("integrationCreatePlaylist", buildJsonObject {
+                put("name", name)
+                description?.let { put("description", it) }
+            }),
+        )
+
+    override suspend fun renameServicePlaylist(playlistId: String, newName: String): Boolean =
+        supportsServiceIntegration && (call("integrationRenamePlaylist", buildJsonObject {
+            put("playlistId", playlistId)
+            put("newName", newName)
+        }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun addTracksToPlaylist(playlistId: String, trackIds: List<String>): Boolean =
+        supportsServiceIntegration && (call("integrationAddTracksToPlaylist", buildJsonObject {
+            put("playlistId", playlistId)
+            put("trackIds", Wire.strings(trackIds))
+        }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun removeTracksFromPlaylist(playlistId: String, trackIds: List<String>): Boolean =
+        supportsServiceIntegration && (call("integrationRemoveTracksFromPlaylist", buildJsonObject {
+            put("playlistId", playlistId)
+            put("trackIds", Wire.strings(trackIds))
+        }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun releaseWebViews() {
+        if (supportsCatalog) runCatching { call("releaseWebViews") }
+    }
+
+    override fun forceRefreshStream(itemId: String) {
+        if (supportsCatalog) runCatching { ask("forceRefreshStream", buildJsonObject { put("itemId", itemId) }) }
+    }
+
+    override suspend fun searchSuggestions(query: String): SearchSuggestions =
+        Wire.decodeOrDefault(call("searchSuggestions", buildJsonObject { put("query", query) }), SearchSuggestions())
+
+    override suspend fun searchSummary(query: String): SearchSummaryPage =
+        Wire.decodeOrDefault(call("searchSummary", buildJsonObject { put("query", query) }), SearchSummaryPage())
+
+    override suspend fun search(query: String, filter: SearchFilter): SearchResult =
+        Wire.decodeOrDefault(call("search", buildJsonObject { put("query", query); put("filter", filter.value) }), SearchResult())
+
+    override suspend fun searchContinuation(continuation: String): SearchResult =
+        Wire.decodeOrDefault(call("searchContinuation", buildJsonObject { put("continuation", continuation) }), SearchResult())
+
+    override suspend fun home(continuation: String?, params: String?): HomePage =
+        Wire.decodeOrDefault(call("home", buildJsonObject { put("continuation", continuation); put("params", params) }), HomePage())
+
+    override suspend fun explore(): ExplorePage =
+        Wire.decodeOrDefault(call("explore"), ExplorePage())
+
+    override suspend fun charts(continuation: String?): ChartsPage =
+        Wire.decodeOrDefault(call("charts", buildJsonObject { put("continuation", continuation) }), ChartsPage())
+
+    override suspend fun moodAndGenres(): List<MoodAndGenres> =
+        Wire.decodeOrDefault(call("moodAndGenres"), emptyList())
+
+    override suspend fun newReleaseAlbums(): List<AlbumItem> =
+        Wire.decodeOrDefault(call("newReleaseAlbums"), emptyList())
+
+    override suspend fun browse(browseId: String, params: String?): BrowseResult =
+        Wire.decodeOrDefault(call("browse", buildJsonObject { put("browseId", browseId); put("params", params) }), BrowseResult())
+
+    override suspend fun artist(browseId: String): ArtistPage? =
+        Wire.decodeOrNull(call("artist", buildJsonObject { put("browseId", browseId) }))
+
+    override suspend fun artistItems(endpoint: BrowseEndpoint): ArtistItemsPage? =
+        Wire.decodeOrNull(call("artistItems", buildJsonObject { put("endpoint", Wire.encode(endpoint)) }))
+
+    override suspend fun artistItemsContinuation(continuation: String): ArtistItemsContinuationPage? =
+        Wire.decodeOrNull(call("artistItemsContinuation", buildJsonObject { put("continuation", continuation) }))
+
+    override suspend fun album(browseId: String, withSongs: Boolean): AlbumPage? =
+        Wire.decodeOrNull(call("album", buildJsonObject { put("browseId", browseId); put("withSongs", withSongs) }))
+
+    override suspend fun albumSongs(playlistId: String): List<SongItem> =
+        Wire.decodeOrDefault(call("albumSongs", buildJsonObject { put("playlistId", playlistId) }), emptyList())
+
+    override suspend fun playlist(playlistId: String): PlaylistPage? =
+        Wire.decodeOrNull(call("playlist", buildJsonObject { put("playlistId", playlistId) }))
+
+    override suspend fun playlistContinuation(continuation: String): PlaylistContinuationPage? =
+        Wire.decodeOrNull(call("playlistContinuation", buildJsonObject { put("continuation", continuation) }))
+
+    override suspend fun mediaInfo(videoId: String): MediaInfo? =
+        Wire.decodeOrNull(call("mediaInfo", buildJsonObject { put("videoId", videoId) }))
+
+    override suspend fun channelId(browseId: String): String? =
+        (call("channelId", buildJsonObject { put("browseId", browseId) }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun next(endpoint: WatchEndpoint, continuation: String?): NextResult? =
+        Wire.decodeOrNull(call("next", buildJsonObject { put("endpoint", Wire.encode(endpoint)); put("continuation", continuation) }))
+
+    override suspend fun related(endpoint: BrowseEndpoint): RelatedPage? =
+        Wire.decodeOrNull(call("related", buildJsonObject { put("endpoint", Wire.encode(endpoint)) }))
+
+    override suspend fun queue(videoIds: List<String>?, playlistId: String?): List<SongItem> =
+        Wire.decodeOrDefault(call("queue", buildJsonObject {
+            videoIds?.let { put("videoIds", Wire.strings(it)) }
+            put("playlistId", playlistId)
+        }), emptyList())
+
+    override suspend fun resolveAudioStream(
+        videoId: String,
+        playlistId: String?,
+        quality: String,
+        networkMetered: Boolean,
+        preferVideo: Boolean,
+        preferStudio: Boolean,
+        preferMp4: Boolean,
+    ): BackendAudioStream? = Wire.decodeOrNull(
+        call("resolveAudioStream", buildJsonObject {
+            put("videoId", videoId)
+            put("playlistId", playlistId)
+            put("quality", quality)
+            put("networkMetered", networkMetered)
+            put("preferVideo", preferVideo)
+            put("preferStudio", preferStudio)
+            put("preferMp4", preferMp4)
+        }),
+    )
+
+    override suspend fun resolveVideoStreams(videoId: String): BackendVideoStreams? =
+        Wire.decodeOrNull(call("resolveVideoStreams", buildJsonObject { put("videoId", videoId) }))
+
+    override suspend fun captions(videoId: String): String? =
+        (call("captions", buildJsonObject { put("videoId", videoId) }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun videoCaptions(videoId: String): VideoCaptionsInfo? =
+        Wire.decodeOrNull(call("videoCaptions", buildJsonObject { put("videoId", videoId) }))
+
+    override suspend fun captionCues(captions: VideoCaptionsInfo, track: CaptionTrackInfo): List<CaptionCue> =
+        Wire.decodeOrDefault(call("captionCues", buildJsonObject {
+            put("captions", Wire.encode(captions))
+            put("track", Wire.encode(track))
+        }), emptyList())
+
+    override suspend fun transcript(videoId: String): String? =
+        (call("transcript", buildJsonObject { put("videoId", videoId) }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun accountInfo(): AccountInfo? =
+        Wire.decodeOrNull(call("accountInfo"))
+
+    override suspend fun accounts(): List<CatalogAccount> =
+        Wire.decodeOrDefault(call("accounts"), emptyList())
+
+    override suspend fun musicHistory(hlOverride: String?, maxRequests: Int): HistoryPage? =
+        Wire.decodeOrNull(call("musicHistory", buildJsonObject {
+            put("hlOverride", hlOverride)
+            put("maxRequests", maxRequests)
+        }))
+
+    override suspend fun library(browseId: String, tabIndex: Int): LibraryPage? =
+        Wire.decodeOrNull(call("library", buildJsonObject { put("browseId", browseId); put("tabIndex", tabIndex) }))
+
+    override suspend fun libraryContinuation(continuation: String): LibraryContinuationPage? =
+        Wire.decodeOrNull(call("libraryContinuation", buildJsonObject { put("continuation", continuation) }))
+
+    override suspend fun likeVideo(videoId: String, like: Boolean): Boolean =
+        (call("likeVideo", buildJsonObject { put("videoId", videoId); put("like", like) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun likePlaylist(playlistId: String, like: Boolean): Boolean =
+        (call("likePlaylist", buildJsonObject { put("playlistId", playlistId); put("like", like) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun subscribeChannel(channelId: String, subscribe: Boolean): Boolean =
+        (call("subscribeChannel", buildJsonObject { put("channelId", channelId); put("subscribe", subscribe) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun toggleSongLibrary(songId: String, addToLibrary: Boolean): Boolean =
+        (call("toggleSongLibrary", buildJsonObject { put("songId", songId); put("addToLibrary", addToLibrary) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun feedback(tokens: List<String>): Boolean =
+        (call("feedback", buildJsonObject { put("tokens", Wire.strings(tokens)) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun createPlaylist(title: String): String? =
+        (call("createPlaylist", buildJsonObject { put("title", title) }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun renamePlaylist(playlistId: String, name: String): Boolean =
+        (call("renamePlaylist", buildJsonObject { put("playlistId", playlistId); put("name", name) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun deletePlaylist(playlistId: String): Boolean =
+        (call("deletePlaylist", buildJsonObject { put("playlistId", playlistId) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun addToPlaylist(playlistId: String, videoId: String): Boolean =
+        (call("addToPlaylist", buildJsonObject { put("playlistId", playlistId); put("videoId", videoId) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun addVideosToPlaylist(playlistId: String, videoIds: List<String>): Boolean =
+        (call("addVideosToPlaylist", buildJsonObject { put("playlistId", playlistId); put("videoIds", Wire.strings(videoIds)) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun addVideosToPlaylistWithSetVideoIds(playlistId: String, videoIds: List<String>): List<Pair<String, String>> =
+        Wire.decodeOrDefault<List<List<String>>>(
+            call("addVideosToPlaylistWithSetVideoIds", buildJsonObject { put("playlistId", playlistId); put("videoIds", Wire.strings(videoIds)) }),
+            emptyList(),
+        ).mapNotNull { pair -> if (pair.size >= 2) pair[0] to pair[1] else null }
+
+    override suspend fun addPlaylistToPlaylist(playlistId: String, addPlaylistId: String): Boolean =
+        (call("addPlaylistToPlaylist", buildJsonObject { put("playlistId", playlistId); put("addPlaylistId", addPlaylistId) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun removeFromPlaylist(playlistId: String, videoId: String, setVideoId: String): Boolean =
+        (call("removeFromPlaylist", buildJsonObject { put("playlistId", playlistId); put("videoId", videoId); put("setVideoId", setVideoId) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun moveSongPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?): Boolean =
+        (call("moveSongPlaylist", buildJsonObject { put("playlistId", playlistId); put("setVideoId", setVideoId); put("successorSetVideoId", successorSetVideoId) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun playbackTracking(videoId: String, playlistId: String?): StreamTrackingInfo? =
+        if (!supportsCatalog) null else Wire.decodeOrNull(call("playbackTracking", buildJsonObject {
+            put("videoId", videoId)
+            put("playlistId", playlistId)
+        }))
+
+    override suspend fun registerPlayback(tracking: StreamTrackingInfo, cpn: String): Boolean =
+        supportsCatalog && (call("registerPlayback", buildJsonObject { put("tracking", Wire.encode(tracking)); put("cpn", cpn) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun reportAtr(tracking: StreamTrackingInfo, cpn: String): Boolean =
+        supportsCatalog && (call("reportAtr", buildJsonObject { put("tracking", Wire.encode(tracking)); put("cpn", cpn) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun reportWatchtime(
+        tracking: StreamTrackingInfo,
+        cpn: String,
+        playedSeconds: Double,
+        totalSeconds: Double,
+        startSeconds: Double,
+        isFinal: Boolean,
+    ): Boolean =
+        supportsCatalog && (call("reportWatchtime", buildJsonObject {
+            put("tracking", Wire.encode(tracking))
+            put("cpn", cpn)
+            put("playedSeconds", playedSeconds)
+            put("totalSeconds", totalSeconds)
+            put("startSeconds", startSeconds)
+            put("isFinal", isFinal)
+        }) as? JsonPrimitive)?.booleanOrNull == true
+
+    // ---- servers and items ----
+
+    val servers: List<ModuleServer> get() = runCatching { Wire.serversFrom(ask("servers")) }.getOrDefault(emptyList())
 
     suspend fun addServer(link: String): ServerProblem? = Wire.serverProblemFrom(call("addServer", buildJsonObject { put("link", link) }))
 
@@ -108,9 +640,8 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         ask("removeServer", buildJsonObject { put("url", url) })
     }
 
-    val items: List<ModuleItem> get() = Wire.itemsFrom(ask("items"))
+    val items: List<ModuleItem> get() = runCatching { Wire.itemsFrom(ask("items")) }.getOrDefault(emptyList())
 
-    // the zip's bytes go across as they are, not inside the json
     suspend fun addZip(fileName: String, bytes: ByteArray): ItemsAdded =
         Wire.addedFrom(call("addZip", buildJsonObject { put("fileName", fileName) }, data = bytes))
 
@@ -120,22 +651,22 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         ask("removeItem", buildJsonObject { put("id", id) })
     }
 
-    /** stops the module's work and lets go of what it holds, once it's removed or replaced */
     fun close() = bridge.close()
 
     private fun ask(method: String, args: JsonObject = Wire.Empty): JsonElement = Wire.parse(bridge.ask(method, args.toString()))
 
-    // cancelling the caller cancels the module's work too, so a song skipped past doesn't keep searching
     private suspend fun call(method: String, args: JsonObject = Wire.Empty, data: ByteArray? = null, onStep: (String) -> Unit = {}): JsonElement {
         val id = callIds.incrementAndGet()
-        val answer = suspendCancellableCoroutine { continuation ->
+        // a page the pack never answers would load forever; page loads get a limit, slow work like adding a zip doesn't
+        val limit = if (method in PageCalls) PageCallLimitMs else Long.MAX_VALUE
+        val answer = withTimeoutOrNull(limit) { suspendCancellableCoroutine<String> { continuation ->
             continuation.invokeOnCancellation { bridge.cancel(id) }
             bridge.start(id, method, args.toString(), data, object : BridgeReply {
                 override fun step(json: String) = onStep(json)
                 override fun done(json: String) = continuation.resume(json)
                 override fun failed(message: String) = continuation.resumeWithException(IOException(message))
             })
-        }
+        } } ?: throw IOException("The pack didn't answer in time")
         return Wire.parse(answer)
     }
 
@@ -144,7 +675,6 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         put("picks", Wire.mapToJson(picks))
     }
 
-    // the player's drm thread asks for a license and waits, so this one blocks
     private fun license(id: String) = LicenseServer { challenge ->
         val answer = ask("license", buildJsonObject {
             put("id", id)
@@ -153,8 +683,10 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         Base64.decode((answer as? JsonPrimitive)?.contentOrNull ?: throw IOException("The module gave no license"))
     }
 
-    // reosha's host as the module reaches it, one call at a time across the bridge
     private class HostEnd(private val host: ModuleHost) : HostBridge {
+        override fun playlists(request: String): String =
+            (host as? com.reosha.player.module.LibExpose.Host)?.playlists(request) ?: com.reosha.player.module.LibExpose.UNAVAILABLE
+
         override fun get(key: String): String? = host.storage.get(key)
 
         override fun set(key: String, value: String?) = host.storage.set(key, value)
@@ -167,6 +699,8 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         override fun log(message: String) = host.log(message)
 
         override fun folder(): String = host.folder.path
+
+        override fun platformContext(): Any? = host.platformContext
     }
 
     private class WithServers(bridge: ModuleBridge, about: Wire.About) : BridgedModule(bridge, about), ServerListModule
@@ -176,14 +710,25 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     private class WithBoth(bridge: ModuleBridge, about: Wire.About) : BridgedModule(bridge, about), ServerListModule, ItemListModule
 
     companion object {
-        /** the class reosha makes from a zip's code, the module's side of the bridge */
         const val ModuleSideClass = "com.reosha.player.module.bridge.ModuleSide"
 
-        /** makes the module named [entry] on the far side of [bridge]; throws when it can't run in this reosha */
+        // shown after "Sign in again ·" when a pack can't answer what its account is doing
+        private const val StoppedAnswering = "it stopped answering"
+
+        private const val PageCallLimitMs = 30_000L
+        private val PageCalls = setOf(
+            "artist", "artistItems", "artistItemsContinuation", "album", "albumSongs",
+            "playlist", "playlistContinuation", "browse", "home", "explore", "charts",
+            "moodAndGenres", "newReleaseAlbums", "related",
+        )
+
+        /** builds a bridged module for entry on the far side of bridge; accepts api v3 (legacy zips) and v4 (byos packs) */
         fun open(bridge: ModuleBridge, entry: String): BridgedModule {
             val about = Wire.aboutFrom(Wire.objectOf(bridge.open(entry)))
             val version = about.info.apiVersion
-            if (version != MODULE_API_VERSION) throw IOException("It's made for module API $version, this Reosha has $MODULE_API_VERSION")
+            if (version != MODULE_API_VERSION && version != 3) {
+                throw IOException("It's made for module API $version, this Mochy has $MODULE_API_VERSION")
+            }
             if (about.info.id.isBlank()) throw IOException("It doesn't say what it is")
             return when {
                 about.servers && about.items -> WithBoth(bridge, about)
@@ -195,10 +740,10 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     }
 }
 
-/** the parent of a zip module's class loader: the phone's own java and android classes and the bridge's shared package, nothing else of reosha's */
-class BridgeOnlyParent(private val reosha: ClassLoader) : ClassLoader(String::class.java.classLoader) {
+/** parent of a module or .mochypck class loader: only java/android boot classes and the bridge shared package cross */
+class BridgeOnlyParent(private val mochy: ClassLoader) : ClassLoader(String::class.java.classLoader) {
     override fun loadClass(name: String, resolve: Boolean): Class<*> =
-        if (name.startsWith(SharedPackage)) reosha.loadClass(name) else super.loadClass(name, resolve)
+        if (name.startsWith(SharedPackage)) mochy.loadClass(name) else super.loadClass(name, resolve)
 
     private companion object {
         val SharedPackage = ModuleBridge::class.java.name.substringBeforeLast('.') + "."

@@ -1,10 +1,10 @@
-package com.mochyy.mochymusic.modules.security
+package com.reosha.player.modules.security
 
-import com.mochyy.mochymusic.module.HttpRequest
-import com.mochyy.mochymusic.module.MatchedTrack
-import com.mochyy.mochymusic.module.SourceStream
-import com.mochyy.mochymusic.module.StreamFormat
-import com.mochyy.mochymusic.utils.SecretVault
+import com.reosha.player.module.HttpRequest
+import com.reosha.player.module.MatchedTrack
+import com.reosha.player.module.SourceStream
+import com.reosha.player.module.StreamFormat
+import com.reosha.player.utils.SecretVault
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -83,7 +83,7 @@ class ModuleSecurityTest {
     @Test
     fun urlGuardBlocksSsrfAndSneakyIps() {
         val bad = listOf(
-            "file:///data/data/com.mochyy.mochymusic/files/datastore/settings.preferences_pb",
+            "file:///data/data/com.reosha.player/files/datastore/settings.preferences_pb",
             "content://com.android.contacts/data",
             "javascript:alert(1)",
             "intent://evil/#Intent;end",
@@ -223,9 +223,9 @@ class ModuleSecurityTest {
     @Test
     fun surfaceSessionClampsDimensionsAndRedactsErrors() {
         SecretGuard.register("test_webdav", "SuperSecretPass2026")
-        assertEquals(640 to 480, com.mochyy.mochymusic.ui.player.styles.SurfaceSession.clampDimensions(99999, 99999))
-        assertEquals(64 to 64, com.mochyy.mochymusic.ui.player.styles.SurfaceSession.clampDimensions(-5, 0))
-        val error = com.mochyy.mochymusic.ui.player.styles.SurfaceSession.sanitizeError("failed reading SuperSecretPass2026\n\r\t" + "x".repeat(300))
+        assertEquals(640 to 480, com.reosha.player.ui.player.styles.SurfaceSession.clampDimensions(99999, 99999))
+        assertEquals(64 to 64, com.reosha.player.ui.player.styles.SurfaceSession.clampDimensions(-5, 0))
+        val error = com.reosha.player.ui.player.styles.SurfaceSession.sanitizeError("failed reading SuperSecretPass2026\n\r\t" + "x".repeat(300))
         assertFalse(error.contains("SuperSecretPass2026"))
         assertFalse(error.contains("\n"))
         assertTrue(error.length <= 200)
@@ -340,14 +340,14 @@ class ModuleSecurityTest {
 
     @Test
     fun zipBombCompressionRatioGuardCatchesBombs() {
-        assertFalse(com.mochyy.mochymusic.modules.skin.SkinFiles.exceedsCompressionRatio(written = 500_000L, compressedSize = 100L))
-        assertTrue(com.mochyy.mochymusic.modules.skin.SkinFiles.exceedsCompressionRatio(written = 2_000_000L, compressedSize = 10_000L))
-        assertFalse(com.mochyy.mochymusic.modules.skin.SkinFiles.exceedsCompressionRatio(written = 2_000_000L, compressedSize = 1_000_000L))
+        assertFalse(com.reosha.player.modules.skin.SkinFiles.exceedsCompressionRatio(written = 500_000L, compressedSize = 100L))
+        assertTrue(com.reosha.player.modules.skin.SkinFiles.exceedsCompressionRatio(written = 2_000_000L, compressedSize = 10_000L))
+        assertFalse(com.reosha.player.modules.skin.SkinFiles.exceedsCompressionRatio(written = 2_000_000L, compressedSize = 1_000_000L))
     }
 
     @Test
     fun takeoverAllowlistNeverPermitsSensitiveScreens() {
-        val allowed = com.mochyy.mochymusic.ui.screens.settings.modules.AllowedTakeovers
+        val allowed = com.reosha.player.ui.screens.settings.modules.AllowedTakeovers
         assertTrue("mochy_settings" in allowed)
         assertTrue("artist" in allowed)
         assertTrue("library" in allowed)

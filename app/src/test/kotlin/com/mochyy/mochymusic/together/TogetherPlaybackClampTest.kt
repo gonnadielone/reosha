@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.together
+package com.reosha.player.together
 
 import androidx.media3.common.C
 import org.junit.Assert.assertEquals

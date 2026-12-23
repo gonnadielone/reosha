@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.db.entities
+package com.reosha.player.db.entities
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.modules.libexpose;
+package com.reosha.player.modules.libexpose;
 
 import org.json.JSONArray;
 import org.json.JSONException;

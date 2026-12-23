@@ -1,9 +1,9 @@
-package com.mochyy.mochymusic.ui.player
+package com.reosha.player.ui.player
 
-import com.mochyy.mochymusic.ui.player.customize.coverArtBoxF
-import com.mochyy.mochymusic.ui.player.customize.turntableLeftOffset
-import com.mochyy.mochymusic.ui.player.customize.turntableStageWidth
-import com.mochyy.mochymusic.ui.player.customize.turntableTopPadding
+import com.reosha.player.ui.player.customize.coverArtBoxF
+import com.reosha.player.ui.player.customize.turntableLeftOffset
+import com.reosha.player.ui.player.customize.turntableStageWidth
+import com.reosha.player.ui.player.customize.turntableTopPadding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

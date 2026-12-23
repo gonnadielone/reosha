@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.modules.web
+package com.reosha.player.modules.web
 
-import com.mochyy.mochymusic.modules.security.ModuleTraffic
+import com.reosha.player.modules.security.ModuleTraffic
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals

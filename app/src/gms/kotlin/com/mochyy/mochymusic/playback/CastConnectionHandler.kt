@@ -1,6 +1,6 @@
 // CastConnectionHandler.kt
 
-package com.mochyy.mochymusic.playback
+package com.reosha.player.playback
 
 import android.content.Context
 import android.net.Uri
@@ -21,9 +21,9 @@ import com.google.android.gms.cast.framework.SessionManager
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.images.WebImage
-import com.mochyy.mochymusic.extensions.metadata
-import com.mochyy.mochymusic.models.MediaMetadata as AppMediaMetadata
-import com.mochyy.mochymusic.ui.utils.resize
+import com.reosha.player.extensions.metadata
+import com.reosha.player.models.MediaMetadata as AppMediaMetadata
+import com.reosha.player.ui.utils.resize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

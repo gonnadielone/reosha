@@ -1,11 +1,11 @@
-package com.mochyy.mochymusic.ui.player.info
+package com.reosha.player.ui.player.info
 
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
-import com.mochyy.mochymusic.constants.AudioPassMode
-import com.mochyy.mochymusic.playback.StreamDetails
-import com.mochyy.mochymusic.playback.audio.AudioOutputs
-import com.mochyy.mochymusic.playback.audio.pass.AudioPass
+import com.reosha.player.constants.AudioPassMode
+import com.reosha.player.playback.StreamDetails
+import com.reosha.player.playback.audio.AudioOutputs
+import com.reosha.player.playback.audio.pass.AudioPass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

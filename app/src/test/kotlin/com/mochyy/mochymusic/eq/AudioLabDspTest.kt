@@ -1,20 +1,20 @@
-package com.mochyy.mochymusic.eq
+package com.reosha.player.eq
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
-import com.mochyy.mochymusic.eq.audio.CustomEqualizerAudioProcessor
-import com.mochyy.mochymusic.eq.audio.EightDAudioProcessor
-import com.mochyy.mochymusic.eq.audio.EightDParams
-import com.mochyy.mochymusic.eq.audio.LoudnessAudioProcessor
-import com.mochyy.mochymusic.eq.audio.LoudnessParams
-import com.mochyy.mochymusic.eq.audio.ReverbAudioProcessor
-import com.mochyy.mochymusic.eq.audio.ReverbParams
-import com.mochyy.mochymusic.eq.audio.SpatialAudioProcessor
-import com.mochyy.mochymusic.eq.audio.SpatialMode
-import com.mochyy.mochymusic.eq.audio.SpatialParams
-import com.mochyy.mochymusic.eq.data.FilterType
-import com.mochyy.mochymusic.eq.data.ParametricEQ
-import com.mochyy.mochymusic.eq.data.ParametricEQBand
+import com.reosha.player.eq.audio.CustomEqualizerAudioProcessor
+import com.reosha.player.eq.audio.EightDAudioProcessor
+import com.reosha.player.eq.audio.EightDParams
+import com.reosha.player.eq.audio.LoudnessAudioProcessor
+import com.reosha.player.eq.audio.LoudnessParams
+import com.reosha.player.eq.audio.ReverbAudioProcessor
+import com.reosha.player.eq.audio.ReverbParams
+import com.reosha.player.eq.audio.SpatialAudioProcessor
+import com.reosha.player.eq.audio.SpatialMode
+import com.reosha.player.eq.audio.SpatialParams
+import com.reosha.player.eq.data.FilterType
+import com.reosha.player.eq.data.ParametricEQ
+import com.reosha.player.eq.data.ParametricEQBand
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -300,7 +300,7 @@ class AudioLabDspTest {
     @Test
     fun `ReplayGain comes from the file's Vorbis comments, track or album, never past the peak`() {
         // as Monochrome's FLAC of Eastside carries them, plus album tags to tell apart
-        val tags = com.mochyy.mochymusic.eq.audio.ReplayGainTags()
+        val tags = com.reosha.player.eq.audio.ReplayGainTags()
         tags.update(
             listOf(
                 "REPLAYGAIN_TRACK_GAIN" to "-8.89 dB",
@@ -310,11 +310,11 @@ class AudioLabDspTest {
             )
         )
         assertTrue(tags.present)
-        val track = com.mochyy.mochymusic.eq.audio.ReplayGainParams(com.mochyy.mochymusic.eq.audio.ReplayGainMode.Track, preampDb = 3f)
+        val track = com.reosha.player.eq.audio.ReplayGainParams(com.reosha.player.eq.audio.ReplayGainMode.Track, preampDb = 3f)
         // -8.89 + 3 = -5.89 dB
         assertEquals(0.5075f, tags.linear(track, normalize = true), 0.002f)
         // album: -6 + 3 = -3 dB is 0.708, but its peak of 0.5 allows at most 2x, so -3 dB stands
-        val album = track.copy(mode = com.mochyy.mochymusic.eq.audio.ReplayGainMode.Album)
+        val album = track.copy(mode = com.reosha.player.eq.audio.ReplayGainMode.Album)
         assertEquals(0.708f, tags.linear(album, normalize = true), 0.002f)
         // a big preamp can't push past full scale on a 1.0 peak
         assertEquals(1f, tags.linear(track.copy(preampDb = 20f), normalize = true), 0.0001f)

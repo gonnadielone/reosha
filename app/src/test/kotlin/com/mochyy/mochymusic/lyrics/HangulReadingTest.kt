@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.lyrics
+package com.reosha.player.lyrics
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

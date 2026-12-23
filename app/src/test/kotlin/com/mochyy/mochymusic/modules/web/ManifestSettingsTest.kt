@@ -1,10 +1,10 @@
-package com.mochyy.mochymusic.modules.web
+package com.reosha.player.modules.web
 
-import com.mochyy.mochymusic.module.FieldKind
-import com.mochyy.mochymusic.modules.skin.ActionTarget
-import com.mochyy.mochymusic.modules.skin.PageBlock
-import com.mochyy.mochymusic.modules.skin.SkinParser
-import com.mochyy.mochymusic.modules.skin.appliedLook
+import com.reosha.player.module.FieldKind
+import com.reosha.player.modules.skin.ActionTarget
+import com.reosha.player.modules.skin.PageBlock
+import com.reosha.player.modules.skin.SkinParser
+import com.reosha.player.modules.skin.appliedLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.modules.graph
+package com.reosha.player.modules.graph
 
-import com.mochyy.mochymusic.modules.web.WebModuleManifest
+import com.reosha.player.modules.web.WebModuleManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

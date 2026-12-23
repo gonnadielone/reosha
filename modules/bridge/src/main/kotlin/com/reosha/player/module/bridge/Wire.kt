@@ -1,27 +1,35 @@
-// the module api as json both ways, for the bridge; anything missing reads as its default, so an older or newer side still gets along
+// the module api as json both ways for the bridge; anything missing reads as its default so older and newer packs stay compatible
 
 package com.reosha.player.module.bridge
 
 import com.reosha.player.module.AccountState
+import com.reosha.player.module.CanvasModule
+import com.reosha.player.module.CatalogModule
+import com.reosha.player.module.CoverModule
 import com.reosha.player.module.DiagnosticStep
+import com.reosha.player.module.ExtendedMetadataModule
 import com.reosha.player.module.FieldKind
 import com.reosha.player.module.HttpRequest
+import com.reosha.player.module.IntegrationCapability
 import com.reosha.player.module.ItemListModule
 import com.reosha.player.module.ItemProblem
 import com.reosha.player.module.ItemsAdded
 import com.reosha.player.module.LicenseServer
 import com.reosha.player.module.MatchedTrack
-import com.reosha.player.module.ReoshaModule
+import com.reosha.player.module.MochyModule
 import com.reosha.player.module.ModuleArt
 import com.reosha.player.module.ModuleChoice
-import com.reosha.player.module.ModuleField
 import com.reosha.player.module.ModuleFeature
+import com.reosha.player.module.ModuleField
+import com.reosha.player.module.ModuleIdentity
 import com.reosha.player.module.ModuleInfo
 import com.reosha.player.module.ModuleItem
 import com.reosha.player.module.ModuleServer
+import com.reosha.player.module.MultiLyricsModule
 import com.reosha.player.module.ResolveResult
 import com.reosha.player.module.ServerListModule
 import com.reosha.player.module.ServerProblem
+import com.reosha.player.module.ServiceIntegrationModule
 import com.reosha.player.module.SignInSpec
 import com.reosha.player.module.SourceStream
 import com.reosha.player.module.StreamDrm
@@ -29,6 +37,7 @@ import com.reosha.player.module.StreamFormat
 import com.reosha.player.module.StreamOption
 import com.reosha.player.module.TrackMetadata
 import com.reosha.player.module.TrackQuery
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -55,11 +64,40 @@ internal object Wire {
         val itemsAbout: String,
         val icon: String? = null,
         val banner: String? = null,
+        val isCatalog: Boolean = false,
+        val isMultiLyrics: Boolean = false,
+        val isCover: Boolean = false,
+        val isCanvas: Boolean = false,
+        val isExtendedMetadata: Boolean = false,
+        val isServiceIntegration: Boolean = false,
+        val libExpose: Boolean = false,
+        val integrationCapabilities: Set<IntegrationCapability> = emptySet(),
+        val category: String? = null,
+        val subcategory: String? = null,
+        val flairs: List<String> = emptyList(),
     )
 
     val Empty = JsonObject(emptyMap())
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true
+        explicitNulls = false
+    }
+
+    inline fun <reified T> encode(value: T): JsonElement = json.parseToJsonElement(json.encodeToString(value))
+
+    inline fun <reified T> decodeOrNull(element: JsonElement?): T? {
+        if (element == null || element is JsonNull) return null
+        // an answer that doesn't fit the model used to vanish into "no answer from source pack"; say why so it can be fixed
+        return runCatching { json.decodeFromString<T>(element.toString()) }
+            .onFailure { System.err.println("Wire: couldn't read the pack's answer: ${it.message?.take(500)}") }
+            .getOrNull()
+    }
+
+    inline fun <reified T> decodeOrDefault(element: JsonElement?, default: T): T = decodeOrNull<T>(element) ?: default
 
     fun parse(text: String): JsonElement = runCatching { json.parseToJsonElement(text) }.getOrDefault(JsonNull)
 
@@ -67,7 +105,7 @@ internal object Wire {
 
     // ---- the module itself ----
 
-    fun aboutToJson(module: ReoshaModule): JsonObject = buildJsonObject {
+    fun aboutToJson(module: MochyModule): JsonObject = buildJsonObject {
         put("info", infoToJson(module.info))
         put("adds", strings(module.adds.map { it.name }))
         module.signIn?.let { put("signIn", signInToJson(it)) }
@@ -81,6 +119,23 @@ internal object Wire {
             put("icon", module.icon)
             put("banner", module.banner)
         }
+        put("libExpose", module is com.reosha.player.module.LibExpose.Provider)
+        put("isCatalog", module is CatalogModule)
+        put("isMultiLyrics", module is MultiLyricsModule)
+        put("isCover", module is CoverModule)
+        put("isCanvas", module is CanvasModule)
+        put("isExtendedMetadata", module is ExtendedMetadataModule)
+        if (module is ServiceIntegrationModule) {
+            put("isServiceIntegration", true)
+            put("integrationCapabilities", strings(module.integrationCapabilities.map { it.name }))
+        } else {
+            put("isServiceIntegration", false)
+        }
+        if (module is ModuleIdentity) {
+            put("category", module.category)
+            put("subcategory", module.subcategory)
+            put("flairs", strings(module.flairs))
+        }
     }
 
     fun aboutFrom(o: JsonObject) = About(
@@ -93,6 +148,18 @@ internal object Wire {
         itemsAbout = o.text("itemsAbout").orEmpty(),
         icon = o.text("icon"),
         banner = o.text("banner"),
+        libExpose = o.bool("libExpose"),
+        isCatalog = o.bool("isCatalog"),
+        isMultiLyrics = o.bool("isMultiLyrics"),
+        isCover = o.bool("isCover"),
+        isCanvas = o.bool("isCanvas"),
+        isExtendedMetadata = o.bool("isExtendedMetadata"),
+        isServiceIntegration = o.bool("isServiceIntegration"),
+        integrationCapabilities = o.strings("integrationCapabilities").mapNotNull { enumOrNull<IntegrationCapability>(it) }.toSet(),
+        // an older zip never sends these, so they read as missing and mochy works them out itself
+        category = o.text("category"),
+        subcategory = o.text("subcategory"),
+        flairs = o.strings("flairs"),
     )
 
     private fun infoToJson(info: ModuleInfo) = buildJsonObject {
@@ -105,7 +172,6 @@ internal object Wire {
         put("author", info.author)
     }
 
-    // a module too old to say its api version reads as version 0, and reosha turns that away
     private fun infoFrom(o: JsonObject) = ModuleInfo(
         id = o.text("id").orEmpty(),
         name = o.text("name").orEmpty(),
@@ -202,7 +268,6 @@ internal object Wire {
         },
     )
 
-    // a kind this reosha doesn't know yet reads as a line to type in, the one every value fits
     fun fieldsFrom(element: JsonElement): List<ModuleField> = element.objects().mapNotNull { o ->
         val id = o.text("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         ModuleField(
@@ -263,7 +328,6 @@ internal object Wire {
         videoId = o.text("videoId"),
     )
 
-    /** a stream's license server can't cross as json, so it goes as an id the module hands out and reosha asks back with */
     fun resultToJson(result: ResolveResult, licenseId: (LicenseServer) -> String) = buildJsonObject {
         when (result) {
             is ResolveResult.Found -> put("found", streamToJson(result.stream, licenseId))
@@ -348,7 +412,6 @@ internal object Wire {
 
     fun serversFrom(element: JsonElement) = element.objects().map { ModuleServer(it.text("url").orEmpty(), it.text("name").orEmpty(), it.bool("builtIn")) }
 
-    // a problem a newer module knows and this reosha doesn't still reads as one
     fun serverProblemFrom(element: JsonElement): ServerProblem? =
         (element as? JsonPrimitive)?.contentOrNull?.let { enumOrNull<ServerProblem>(it) ?: ServerProblem.NotAServer }
 
@@ -387,7 +450,7 @@ internal object Wire {
         return ItemsAdded.Problem(o.text("problem")?.let { enumOrNull<ItemProblem>(it) } ?: ItemProblem.Broken)
     }
 
-    // ---- what the module reaches through reosha ----
+    // ---- what the module reaches through mochy ----
 
     fun requestToJson(request: HttpRequest) = buildJsonObject {
         put("url", request.url)
@@ -413,15 +476,19 @@ internal object Wire {
 
     fun JsonObject.obj(key: String): JsonObject = this[key] as? JsonObject ?: Empty
 
-    private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
+    fun JsonObject.bool(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true
 
-    private fun JsonObject.bool(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true
+    fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.longOrNull?.toInt()
 
-    private fun JsonObject.strings(key: String): List<String> = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+    fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+
+    fun JsonObject.strings(key: String): List<String> = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+
+    fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
 
     private fun JsonElement?.objects(): List<JsonObject> = (this as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
 
-    private fun strings(values: Iterable<String>) = JsonArray(values.map(::JsonPrimitive))
+    fun strings(values: Iterable<String>) = JsonArray(values.map(::JsonPrimitive))
 
     private inline fun <reified T : Enum<T>> enumOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }
 

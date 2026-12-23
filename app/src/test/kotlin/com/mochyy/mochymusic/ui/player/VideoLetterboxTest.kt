@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.ui.player
+package com.reosha.player.ui.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

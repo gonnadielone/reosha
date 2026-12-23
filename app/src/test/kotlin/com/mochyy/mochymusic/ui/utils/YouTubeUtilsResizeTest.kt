@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.ui.utils
+package com.reosha.player.ui.utils
 
-import com.mochyy.mochymusic.utils.ImageRetry
+import com.reosha.player.utils.ImageRetry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

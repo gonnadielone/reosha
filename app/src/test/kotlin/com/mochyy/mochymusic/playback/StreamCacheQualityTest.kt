@@ -1,7 +1,7 @@
-package com.mochyy.mochymusic.playback
+package com.reosha.player.playback
 
-import com.mochyy.mochymusic.constants.AudioQuality
-import com.mochyy.mochymusic.db.entities.FormatEntity
+import com.reosha.player.constants.AudioQuality
+import com.reosha.player.db.entities.FormatEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

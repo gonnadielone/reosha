@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.link.phone
+package com.reosha.player.link.phone
 
-import com.mochyy.mochymusic.link.DeviceKind
+import com.reosha.player.link.DeviceKind
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

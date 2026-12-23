@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.playback.audio.pass
+package com.reosha.player.playback.audio.pass
 
 import androidx.media3.common.C
 import java.nio.ByteBuffer

@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.linkresolver
+package com.reosha.player.linkresolver
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

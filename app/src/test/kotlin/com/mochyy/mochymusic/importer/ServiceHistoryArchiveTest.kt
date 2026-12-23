@@ -1,7 +1,7 @@
-package com.mochyy.mochymusic.importer
+package com.reosha.player.importer
 
-import com.mochyy.mochymusic.module.IntegrationHistoryEntry
-import com.mochyy.mochymusic.module.IntegrationTrack
+import com.reosha.player.module.IntegrationHistoryEntry
+import com.reosha.player.module.IntegrationTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.playback
+package com.reosha.player.playback
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first

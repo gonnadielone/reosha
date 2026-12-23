@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.ui.theme
+package com.reosha.player.ui.theme
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily

@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.social
+package com.reosha.player.social
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

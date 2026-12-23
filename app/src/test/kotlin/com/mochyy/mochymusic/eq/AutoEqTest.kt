@@ -1,13 +1,13 @@
-package com.mochyy.mochymusic.eq
+package com.reosha.player.eq
 
-import com.mochyy.mochymusic.eq.audio.ResponseCurve
-import com.mochyy.mochymusic.eq.autoeq.AutoEqFitter
-import com.mochyy.mochymusic.eq.autoeq.AutoEqMeasurement
-import com.mochyy.mochymusic.eq.autoeq.AutoEqRepository
-import com.mochyy.mochymusic.eq.autoeq.AutoEqTuning
-import com.mochyy.mochymusic.eq.autoeq.HeadphoneForm
-import com.mochyy.mochymusic.eq.autoeq.percentDecode
-import com.mochyy.mochymusic.eq.data.ParametricEQ
+import com.reosha.player.eq.audio.ResponseCurve
+import com.reosha.player.eq.autoeq.AutoEqFitter
+import com.reosha.player.eq.autoeq.AutoEqMeasurement
+import com.reosha.player.eq.autoeq.AutoEqRepository
+import com.reosha.player.eq.autoeq.AutoEqTuning
+import com.reosha.player.eq.autoeq.HeadphoneForm
+import com.reosha.player.eq.autoeq.percentDecode
+import com.reosha.player.eq.data.ParametricEQ
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame

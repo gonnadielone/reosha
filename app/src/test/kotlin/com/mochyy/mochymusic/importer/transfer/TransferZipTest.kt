@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.importer.transfer
+package com.reosha.player.importer.transfer
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

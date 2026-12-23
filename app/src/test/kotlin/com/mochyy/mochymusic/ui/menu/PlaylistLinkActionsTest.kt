@@ -1,7 +1,7 @@
-package com.mochyy.mochymusic.ui.menu
+package com.reosha.player.ui.menu
 
-import com.mochyy.mochymusic.db.entities.ImportedPlaylist
-import com.mochyy.mochymusic.social.SharedPlaylists
+import com.reosha.player.db.entities.ImportedPlaylist
+import com.reosha.player.social.SharedPlaylists
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

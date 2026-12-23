@@ -1,6 +1,6 @@
 // CastOptionsProvider.kt
 
-package com.mochyy.mochymusic.cast
+package com.reosha.player.cast
 
 import android.content.Context
 import com.google.android.gms.cast.CastMediaControlIntent

@@ -1,9 +1,9 @@
-package com.mochyy.mochymusic.modules.skin
+package com.reosha.player.modules.skin
 
 import androidx.compose.ui.unit.dp
-import com.mochyy.mochymusic.modules.web.WebModuleManifest
-import com.mochyy.mochymusic.ui.player.info.SongAbout
-import com.mochyy.mochymusic.ui.player.styles.SkinSongInfo
+import com.reosha.player.modules.web.WebModuleManifest
+import com.reosha.player.ui.player.info.SongAbout
+import com.reosha.player.ui.player.styles.SkinSongInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

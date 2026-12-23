@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.ui.player.customize
+package com.reosha.player.ui.player.customize
 
 import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals

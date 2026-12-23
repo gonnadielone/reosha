@@ -1,12 +1,12 @@
-package com.mochyy.mochymusic.ui.player.video
+package com.reosha.player.ui.player.video
 
-import com.mochyy.mochymusic.module.catalog.BackendVideoFormat
-import com.mochyy.mochymusic.module.catalog.BackendVideoStreams
-import com.mochyy.mochymusic.ui.player.videoCropTransform
-import com.mochyy.mochymusic.utils.VideoStreams
-import com.mochyy.mochymusic.utils.VideoTrack
-import com.mochyy.mochymusic.utils.toVideoStreams
-import com.mochyy.mochymusic.utils.videoLines
+import com.reosha.player.module.catalog.BackendVideoFormat
+import com.reosha.player.module.catalog.BackendVideoStreams
+import com.reosha.player.ui.player.videoCropTransform
+import com.reosha.player.utils.VideoStreams
+import com.reosha.player.utils.VideoTrack
+import com.reosha.player.utils.toVideoStreams
+import com.reosha.player.utils.videoLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

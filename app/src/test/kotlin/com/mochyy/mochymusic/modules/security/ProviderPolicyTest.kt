@@ -1,9 +1,9 @@
-package com.mochyy.mochymusic.modules.security
+package com.reosha.player.modules.security
 
-import com.mochyy.mochymusic.module.HttpResponse
-import com.mochyy.mochymusic.modules.code.CodeModules
-import com.mochyy.mochymusic.modules.web.ProviderRequests
-import com.mochyy.mochymusic.playback.QualityAutoUpgrade
+import com.reosha.player.module.HttpResponse
+import com.reosha.player.modules.code.CodeModules
+import com.reosha.player.modules.web.ProviderRequests
+import com.reosha.player.playback.QualityAutoUpgrade
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking

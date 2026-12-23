@@ -1,10 +1,10 @@
-package com.mochyy.mochymusic.importer
+package com.reosha.player.importer
 
-import com.mochyy.mochymusic.module.catalog.extractBrandPageId
-import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
-import com.mochyy.mochymusic.module.catalog.normalizeDataSyncId
-import com.mochyy.mochymusic.module.catalog.parseCookieString
-import com.mochyy.mochymusic.utils.SyncUtils
+import com.reosha.player.module.catalog.extractBrandPageId
+import com.reosha.player.module.catalog.hasYouTubeAuthCookie
+import com.reosha.player.module.catalog.normalizeDataSyncId
+import com.reosha.player.module.catalog.parseCookieString
+import com.reosha.player.utils.SyncUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

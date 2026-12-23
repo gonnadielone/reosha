@@ -1,10 +1,10 @@
-package com.mochyy.mochymusic.playback
+package com.reosha.player.playback
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import com.mochyy.mochymusic.constants.PreloadAheadKey
-import com.mochyy.mochymusic.constants.PreloadSecondsKey
-import com.mochyy.mochymusic.constants.PreloadWholeSong
-import com.mochyy.mochymusic.constants.PreloadWholeSongKey
+import com.reosha.player.constants.PreloadAheadKey
+import com.reosha.player.constants.PreloadSecondsKey
+import com.reosha.player.constants.PreloadWholeSong
+import com.reosha.player.constants.PreloadWholeSongKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

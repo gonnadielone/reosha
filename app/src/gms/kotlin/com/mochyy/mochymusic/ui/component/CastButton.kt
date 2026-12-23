@@ -1,6 +1,6 @@
 // CastButton.kt
 
-package com.mochyy.mochymusic.ui.component
+package com.reosha.player.ui.component
 
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -32,10 +32,10 @@ import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.CastMediaControlIntent
 import com.google.android.gms.cast.framework.CastContext
-import com.mochyy.mochymusic.LocalPlayerConnection
-import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.EnableGoogleCastKey
-import com.mochyy.mochymusic.utils.rememberPreference
+import com.reosha.player.LocalPlayerConnection
+import com.reosha.player.R
+import com.reosha.player.constants.EnableGoogleCastKey
+import com.reosha.player.utils.rememberPreference
 import timber.log.Timber
 
 @Composable

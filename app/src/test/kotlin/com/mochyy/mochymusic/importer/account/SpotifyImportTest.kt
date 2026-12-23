@@ -1,8 +1,8 @@
-package com.mochyy.mochymusic.importer.account
+package com.reosha.player.importer.account
 
-import com.mochyy.mochymusic.importer.ImportedTrack
-import com.mochyy.mochymusic.ui.screens.settings.importsync.isAllowedRequestUrl
-import com.mochyy.mochymusic.ui.screens.settings.importsync.isSpotifyPostLoginUrl
+import com.reosha.player.importer.ImportedTrack
+import com.reosha.player.ui.screens.settings.importsync.isAllowedRequestUrl
+import com.reosha.player.ui.screens.settings.importsync.isSpotifyPostLoginUrl
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals

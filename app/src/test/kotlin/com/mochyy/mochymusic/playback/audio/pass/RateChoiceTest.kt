@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.playback.audio.pass
+package com.reosha.player.playback.audio.pass
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

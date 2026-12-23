@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.lyrics
+package com.reosha.player.lyrics
 
-import com.mochyy.mochymusic.ui.player.parseLyricsCredit
+import com.reosha.player.ui.player.parseLyricsCredit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

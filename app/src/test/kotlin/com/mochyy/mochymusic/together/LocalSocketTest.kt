@@ -1,10 +1,10 @@
-package com.mochyy.mochymusic.together
+package com.reosha.player.together
 
-import com.mochyy.mochymusic.together.local.LocalRoom
-import com.mochyy.mochymusic.together.local.LocalSocketClient
-import com.mochyy.mochymusic.together.local.LocalSocketServer
-import com.mochyy.mochymusic.together.local.WsFrames
-import com.mochyy.mochymusic.together.local.WsWriter
+import com.reosha.player.together.local.LocalRoom
+import com.reosha.player.together.local.LocalSocketClient
+import com.reosha.player.together.local.LocalSocketServer
+import com.reosha.player.together.local.WsFrames
+import com.reosha.player.together.local.WsWriter
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive

@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.ui.component
+package com.reosha.player.ui.component
 
-import com.mochyy.mochymusic.ui.player.boxBlurPixels
+import com.reosha.player.ui.player.boxBlurPixels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

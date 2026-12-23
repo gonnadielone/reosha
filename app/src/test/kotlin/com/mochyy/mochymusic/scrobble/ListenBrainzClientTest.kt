@@ -1,11 +1,11 @@
-package com.mochyy.mochymusic.scrobble
+package com.reosha.player.scrobble
 
-import com.mochyy.mochymusic.constants.EnableListenBrainzScrobblingKey
-import com.mochyy.mochymusic.constants.ListenBrainzTokenKey
-import com.mochyy.mochymusic.constants.ListenBrainzUsernameKey
-import com.mochyy.mochymusic.importer.transfer.TransferArchive
-import com.mochyy.mochymusic.utils.CrashHandler
-import com.mochyy.mochymusic.utils.SecretPreferences
+import com.reosha.player.constants.EnableListenBrainzScrobblingKey
+import com.reosha.player.constants.ListenBrainzTokenKey
+import com.reosha.player.constants.ListenBrainzUsernameKey
+import com.reosha.player.importer.transfer.TransferArchive
+import com.reosha.player.utils.CrashHandler
+import com.reosha.player.utils.SecretPreferences
 import com.music.lastfm.ScrobbleTrack
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

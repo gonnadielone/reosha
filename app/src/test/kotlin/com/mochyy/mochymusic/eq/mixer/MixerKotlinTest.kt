@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.eq.mixer
+package com.reosha.player.eq.mixer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

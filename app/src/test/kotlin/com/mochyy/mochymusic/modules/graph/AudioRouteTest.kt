@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.modules.graph
+package com.reosha.player.modules.graph
 
-import com.mochyy.mochymusic.ui.screens.settings.appmanager.GraphScene
+import com.reosha.player.ui.screens.settings.appmanager.GraphScene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

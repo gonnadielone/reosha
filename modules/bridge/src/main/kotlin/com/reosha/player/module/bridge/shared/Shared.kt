@@ -1,19 +1,19 @@
-// the only classes reosha and a zip module share at runtime: just text, bytes and these few shapes cross, so neither side's kotlin, r8 or library versions can trip the other
+// the only classes mochy and a zip module or .mochypck share at runtime: just text, bytes, and these few interfaces cross so kotlin or r8 versions can never collide
 
 package com.reosha.player.module.bridge.shared
 
-/** the module's end, reosha loads it from the zip's code and calls it */
+/** the module's end, mochy loads it from the pack or zip code and calls it */
 interface ModuleBridge {
     /** makes the module from its class name and says what it is, as json */
     fun open(entry: String): String
 
-    /** hands over reosha's end, before anything else is asked */
+    /** hands over mochy's end, before anything else is asked */
     fun attach(host: HostBridge)
 
     /** a call that answers straight away, json in and json out */
     fun ask(method: String, args: String): String
 
-    /** a call that takes a while: it answers through reply from any thread, and id is how reosha cancels it */
+    /** a call that takes a while: it answers through reply from any thread, and id is how mochy cancels it */
     fun start(id: Long, method: String, args: String, data: ByteArray?, reply: BridgeReply)
 
     fun cancel(id: Long)
@@ -22,18 +22,24 @@ interface ModuleBridge {
     fun close()
 }
 
-/** reosha's end, everything the module can reach */
+/** mochy's end, everything the module can reach */
 interface HostBridge {
+    /** Optional LibExpose RPC. Only the host decides which local playlists are visible. */
+    fun playlists(request: String): String = com.reosha.player.module.LibExpose.UNAVAILABLE
+
     fun get(key: String): String?
 
     fun set(key: String, value: String?)
 
-    /** http through reosha's own client, blocking; head is the request without its body, as json */
+    /** http through mochy's own client, blocking; head is the request without its body, as json */
     fun http(head: String, body: ByteArray?): BridgeResponse
 
     fun log(message: String)
 
     fun folder(): String
+
+    /** optional android application context handed to user-trusted .mochypck modules for webview/cookie features */
+    fun platformContext(): Any? = null
 }
 
 /** how a slow call answers */

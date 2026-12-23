@@ -1,9 +1,9 @@
-package com.mochyy.mochymusic.modules.security
+package com.reosha.player.modules.security
 
-import com.mochyy.mochymusic.module.MatchedTrack
-import com.mochyy.mochymusic.module.SourceStream
-import com.mochyy.mochymusic.module.StreamFormat
-import com.mochyy.mochymusic.modules.security.ModuleUrlGuard.Reach
+import com.reosha.player.module.MatchedTrack
+import com.reosha.player.module.SourceStream
+import com.reosha.player.module.StreamFormat
+import com.reosha.player.modules.security.ModuleUrlGuard.Reach
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -72,7 +72,7 @@ class ModuleUrlGuardTest {
 
     @Test
     fun playlistsPointingInsideAreRefused() {
-        assertNull(ModuleUrlGuard.sanitizeStream(stream(hls("#EXTM3U", "#EXTINF:10.0,", "file:///data/data/com.mochyy.mochymusic/shared_prefs/x.xml"))))
+        assertNull(ModuleUrlGuard.sanitizeStream(stream(hls("#EXTM3U", "#EXTINF:10.0,", "file:///data/data/com.reosha.player/shared_prefs/x.xml"))))
         assertNull(ModuleUrlGuard.sanitizeStream(stream(hls("#EXTM3U", "#EXTINF:10.0,", "http://192.168.1.1/admin"))))
         assertNull(ModuleUrlGuard.sanitizeStream(stream(hls("#EXTM3U", "#EXT-X-KEY:METHOD=AES-128,URI=\"content://media/x\""))))
         // a playlist inside a playlist is opened up too

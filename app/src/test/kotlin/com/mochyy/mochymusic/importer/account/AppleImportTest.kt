@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.importer.account
+package com.reosha.player.importer.account
 
-import com.mochyy.mochymusic.ui.screens.settings.importsync.isPlayerPage
+import com.reosha.player.ui.screens.settings.importsync.isPlayerPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

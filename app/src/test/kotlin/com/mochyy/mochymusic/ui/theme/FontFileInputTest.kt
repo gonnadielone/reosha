@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.ui.theme
+package com.reosha.player.ui.theme
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

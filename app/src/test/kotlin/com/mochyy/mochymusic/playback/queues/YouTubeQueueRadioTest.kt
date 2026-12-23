@@ -1,7 +1,7 @@
-package com.mochyy.mochymusic.playback.queues
+package com.reosha.player.playback.queues
 
-import com.mochyy.mochymusic.module.catalog.WatchEndpoint
-import com.mochyy.mochymusic.models.MediaMetadata
+import com.reosha.player.module.catalog.WatchEndpoint
+import com.reosha.player.models.MediaMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

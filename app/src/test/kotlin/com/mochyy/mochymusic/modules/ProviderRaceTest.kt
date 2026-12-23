@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.modules
+package com.reosha.player.modules
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking

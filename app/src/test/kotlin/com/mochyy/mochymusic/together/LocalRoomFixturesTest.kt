@@ -1,7 +1,7 @@
-package com.mochyy.mochymusic.together
+package com.reosha.player.together
 
-import com.mochyy.mochymusic.together.local.LocalConn
-import com.mochyy.mochymusic.together.local.LocalRoom
+import com.reosha.player.together.local.LocalConn
+import com.reosha.player.together.local.LocalRoom
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

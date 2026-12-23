@@ -1,9 +1,9 @@
-package com.mochyy.mochymusic.eq
+package com.reosha.player.eq
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
-import com.mochyy.mochymusic.eq.audio.LoudnessAudioProcessor
-import com.mochyy.mochymusic.eq.audio.TrackLevel
+import com.reosha.player.eq.audio.LoudnessAudioProcessor
+import com.reosha.player.eq.audio.TrackLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,26 +94,26 @@ class AudioNormalizationPolicyTest {
 
     @Test
     fun `audio lab activeEffects reflects normalization state`() {
-        val withNorm = com.mochyy.mochymusic.ui.screens.audiolab.activeEffects(
+        val withNorm = com.reosha.player.ui.screens.audiolab.activeEffects(
             reverb = ReverbSettings(),
             loudness = LoudnessSettings(),
             spatial = SpatialSettings(),
             eightD = EightDSettings(),
             playback = PlaybackSettings(),
             volume = VolumeSettings(),
-            stage = com.mochyy.mochymusic.eq.stage.StageSettings(),
+            stage = com.reosha.player.eq.stage.StageSettings(),
             normalize = true,
         )
         assertTrue(withNorm.any { it.key == "normalization" })
 
-        val withoutNorm = com.mochyy.mochymusic.ui.screens.audiolab.activeEffects(
+        val withoutNorm = com.reosha.player.ui.screens.audiolab.activeEffects(
             reverb = ReverbSettings(),
             loudness = LoudnessSettings(),
             spatial = SpatialSettings(),
             eightD = EightDSettings(),
             playback = PlaybackSettings(),
             volume = VolumeSettings(),
-            stage = com.mochyy.mochymusic.eq.stage.StageSettings(),
+            stage = com.reosha.player.eq.stage.StageSettings(),
             normalize = false,
         )
         assertTrue(withoutNorm.none { it.key == "normalization" })
@@ -121,23 +121,23 @@ class AudioNormalizationPolicyTest {
 
     @Test
     fun `lyrics cache policy skips transient NotReady and NoConnection results`() {
-        val notReady = com.mochyy.mochymusic.lyrics.LyricsWithProvider(
-            com.mochyy.mochymusic.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
-            com.mochyy.mochymusic.lyrics.LyricsHelper.NotReadyProvider,
+        val notReady = com.reosha.player.lyrics.LyricsWithProvider(
+            com.reosha.player.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
+            com.reosha.player.lyrics.LyricsHelper.NotReadyProvider,
         )
-        val noConn = com.mochyy.mochymusic.lyrics.LyricsWithProvider(
-            com.mochyy.mochymusic.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
-            com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider,
+        val noConn = com.reosha.player.lyrics.LyricsWithProvider(
+            com.reosha.player.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
+            com.reosha.player.lyrics.LyricsHelper.NoConnectionProvider,
         )
-        val notFound = com.mochyy.mochymusic.lyrics.LyricsWithProvider(
-            com.mochyy.mochymusic.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
+        val notFound = com.reosha.player.lyrics.LyricsWithProvider(
+            com.reosha.player.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
             "NotFound",
         )
-        val valid = com.mochyy.mochymusic.lyrics.LyricsWithProvider("[00:01.00]Hello", "YouLyPlus")
+        val valid = com.reosha.player.lyrics.LyricsWithProvider("[00:01.00]Hello", "YouLyPlus")
 
-        org.junit.Assert.assertFalse(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(notReady))
-        org.junit.Assert.assertFalse(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(noConn))
-        assertTrue(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(notFound))
-        assertTrue(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(valid))
+        org.junit.Assert.assertFalse(com.reosha.player.lyrics.LyricsHelper.shouldCache(notReady))
+        org.junit.Assert.assertFalse(com.reosha.player.lyrics.LyricsHelper.shouldCache(noConn))
+        assertTrue(com.reosha.player.lyrics.LyricsHelper.shouldCache(notFound))
+        assertTrue(com.reosha.player.lyrics.LyricsHelper.shouldCache(valid))
     }
 }

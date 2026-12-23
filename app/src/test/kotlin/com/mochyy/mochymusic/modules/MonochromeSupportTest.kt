@@ -1,13 +1,13 @@
-package com.mochyy.mochymusic.modules
+package com.reosha.player.modules
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import com.mochyy.mochymusic.constants.MonochromeSongsDayKey
-import com.mochyy.mochymusic.constants.MonochromeSongsTodayKey
-import com.mochyy.mochymusic.constants.MonochromeSupportShownDayKey
+import com.reosha.player.constants.MonochromeSongsDayKey
+import com.reosha.player.constants.MonochromeSongsTodayKey
+import com.reosha.player.constants.MonochromeSupportShownDayKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

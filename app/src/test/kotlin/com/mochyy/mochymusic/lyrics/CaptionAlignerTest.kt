@@ -1,6 +1,6 @@
-package com.mochyy.mochymusic.lyrics
+package com.reosha.player.lyrics
 
-import com.mochyy.mochymusic.module.catalog.CaptionCue
+import com.reosha.player.module.catalog.CaptionCue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

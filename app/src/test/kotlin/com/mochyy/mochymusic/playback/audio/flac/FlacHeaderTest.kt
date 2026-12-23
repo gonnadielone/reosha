@@ -1,4 +1,4 @@
-package com.mochyy.mochymusic.playback.audio.flac
+package com.reosha.player.playback.audio.flac
 
 import androidx.media3.common.C
 import org.junit.Assert.assertArrayEquals
