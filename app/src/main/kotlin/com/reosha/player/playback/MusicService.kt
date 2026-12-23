@@ -361,9 +361,6 @@ class MusicService :
     @Inject
     lateinit var scrobbler: Scrobbler
 
-    /** the Discord status; it does nothing until the user signs in on the Discord page */
-    @Inject
-    lateinit var discordPresence: com.reosha.player.discord.DiscordPresence
 
     /** source modules (Apple Music): asked for a stream before YouTube */
     @Inject
@@ -1012,7 +1009,6 @@ class MusicService :
         val cameBack = visible && !appInForegroundFlow.value
         appInForegroundFlow.value = visible
         updateFinePositionWake()
-        // the discord preview in settings skipped updates while hidden, so catch it up on the way back
         if (cameBack) publishPresence()
     }
 
@@ -1354,7 +1350,6 @@ class MusicService :
                 }
 
                 // a status that didn't go through while offline goes now, not at the next song
-                if (isConnected) discordPresence.nudge()
             }
         }
 
@@ -1585,7 +1580,6 @@ class MusicService :
              secondaryPlayer?.setOffloadEnabled(useOffload)
         }
 
-        // the artist picture and codec turn up a moment after the song starts, so discord waits for them
         currentSong.collect(scope) { publishPresence() }
         streamFacts.map { facts -> player.currentMediaItem?.mediaId?.let { facts[it] } }
             .distinctUntilChanged()
@@ -4022,7 +4016,6 @@ class MusicService :
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
         super.onPlaybackParametersChanged(playbackParameters)
         if (!crossmixDirector.isTransitioning) scheduleCrossfade()
-        // a faster song ends sooner: Discord's bar has to know
         publishPresence()
     }
 
@@ -4533,24 +4526,6 @@ class MusicService :
         }
         return null
     }
-
-    /** Tells the Discord status what's playing; it ignores this when Discord isn't signed in or is off. */
-    private fun publishPresence() {
-        val presenceActive = discordPresence.isActive
-        // skip presence work in the background when discord is off, while keeping the foreground preview current
-        if (!presenceActive && !appInForegroundFlow.value) return
-        val rawMetadata = player.currentMetadata
-        val state = player.playbackState
-        if (rawMetadata == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
-            discordPresence.update(null)
-            return
-        }
-        val metadata = com.reosha.player.songedit.SongEdits.applyTo(rawMetadata)
-        // the library's record lags a moment behind a song change; use it only once it's this song
-        val song = currentSong.value?.takeIf { it.id == metadata.id }
-        val facts = streamFacts.value[metadata.id]
-        discordPresence.update(
-            com.reosha.player.discord.NowPlaying(
                 mediaId = metadata.id,
                 title = metadata.title,
                 artist = metadata.artists.joinToString { it.name },
@@ -5429,7 +5404,6 @@ class MusicService :
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk(onlyChanges = false, surviveCancel = true)
         }
-        discordPresence.update(null)
         // sends the last stretch of the song that was playing while the player can still say where it stopped
         playReporter.onSongStop()
         connectivityObserver.unregister()

@@ -17,7 +17,6 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import com.reosha.player.constants.SimulateForkKey
-import com.reosha.player.ui.component.DiscordMarkdown
 import com.reosha.player.utils.dataStore
 import com.reosha.player.utils.get
 import org.json.JSONObject
@@ -508,7 +507,7 @@ class ModuleFeed @Inject constructor(
                 author = item.optString("author").takeIf { it.isNotBlank() && !item.isNull("author") },
                 description = item.optString("description"),
                 // worked out here on the feed's own thread, so a list of cards never parses while it scrolls
-                blurb = DiscordMarkdown.plain(item.optString("description")),
+                blurb = item.optString("description"),
                 kind = when (item.optString("kind")) {
                     "look" -> FeedKind.Look
                     "player" -> FeedKind.Player

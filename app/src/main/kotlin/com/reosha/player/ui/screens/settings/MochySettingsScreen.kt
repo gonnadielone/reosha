@@ -382,14 +382,6 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                             Column(modifier = contentItemModifier.fillMaxWidth()) {
                                 RecommendedCard(recommendations = recommendations, open = open)
 
-                                if (ModuleFeed.FeedUrl.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    ModuleStoreCard(
-                                        onClick = { open(ModuleBrowserRoute) },
-                                        modifier = Modifier.padding(horizontal = 20.dp),
-                                    )
-                                }
-
                                 Spacer(modifier = Modifier.height(18.dp))
 
                                 Box(

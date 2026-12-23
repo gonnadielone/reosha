@@ -22,13 +22,6 @@ import com.reosha.player.constants.AuthUserKey
 import com.reosha.player.constants.DataSyncIdKey
 import com.reosha.player.constants.PageIdKey
 import com.reosha.player.constants.DeeplApiKey
-import com.reosha.player.constants.DiscordAccessTokenKey
-import com.reosha.player.constants.DiscordLoginStateKey
-import com.reosha.player.constants.DiscordLoginVerifierKey
-import com.reosha.player.constants.DiscordProfileKey
-import com.reosha.player.constants.DiscordRefreshTokenKey
-import com.reosha.player.constants.DiscordTokenExpiresAtKey
-import com.reosha.player.constants.EnableDiscordRPCKey
 import com.reosha.player.constants.EnableLastFMScrobblingKey
 import com.reosha.player.constants.EnableLibreFmScrobblingKey
 import com.reosha.player.constants.EnableListenBrainzScrobblingKey
@@ -92,8 +85,6 @@ internal object TransferArchive {
     // creds and api keys never ride along in a backup zip
     val LoginKeys: Set<String> = setOf(
         InnerTubeCookieKey, VisitorDataKey, DataSyncIdKey, AuthUserKey, PageIdKey, AccountNameKey, AccountEmailKey, AccountChannelHandleKey,
-        DiscordAccessTokenKey, DiscordRefreshTokenKey, DiscordTokenExpiresAtKey, DiscordLoginStateKey,
-        DiscordLoginVerifierKey, DiscordProfileKey, EnableDiscordRPCKey,
         LastFMSessionKey, LastFMUsernameKey, EnableLastFMScrobblingKey,
         LibreFmSessionKey, LibreFmUsernameKey, EnableLibreFmScrobblingKey,
         ListenBrainzTokenKey, ListenBrainzUsernameKey, EnableListenBrainzScrobblingKey,
