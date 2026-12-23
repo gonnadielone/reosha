@@ -141,7 +141,13 @@ private fun EditSocialProfileBody(
     val localPhoto by remember(context) {
         context.dataStore.data.map { it[ProfilePicUriKey]?.takeIf(ProfileStore::isLocalPhoto) }
     }.collectAsState(initial = null)
-    val me = null
+    val me = object {
+        val id: String? = null
+        val name: String? = null
+        val banner: String? = null
+        val avatar: String? = null
+        val settings: Any? = null
+    }
     var name by rememberSaveable(me?.id) { mutableStateOf(me?.name.orEmpty()) }
     var uncropped by remember { mutableStateOf<Uri?>(null) }
 

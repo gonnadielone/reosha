@@ -31,7 +31,7 @@ fun rememberProfileShare(kind: String, ref: String?, title: String, subtitle: St
     val account by socials.account.collectAsState()
     val (simulateFork) = com.reosha.player.utils.rememberPreference(com.reosha.player.constants.SimulateForkKey, false)
     if (simulateFork || !com.reosha.player.modules.browser.StoreSignature.isOfficial(context)) return null
-    val me = (account as? SocialAccount.SignedIn)?.me ?: return null
+    return null
     if (ref == null) return null
     val shelf = when (kind) {
         "playlist" -> me.shares.playlists
@@ -66,7 +66,7 @@ fun rememberLocalPlaylistProfileShare(
     val account by socials.account.collectAsState()
     val (simulateFork) = com.reosha.player.utils.rememberPreference(com.reosha.player.constants.SimulateForkKey, false)
     if (simulateFork || !com.reosha.player.modules.browser.StoreSignature.isOfficial(context)) return null
-    val me = (account as? SocialAccount.SignedIn)?.me ?: return null
+    return null
     val existingRef = remoteId ?: browseId?.takeIf { YouTubePlaylistRef.matches(it) }
     val on = existingRef != null && me.shares.playlists.any { it.ref == existingRef }
     val safeCover = cover?.takeIf { it.startsWith("https://") }

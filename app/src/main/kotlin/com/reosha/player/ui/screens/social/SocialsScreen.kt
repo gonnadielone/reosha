@@ -107,7 +107,7 @@ internal fun SocialsContent(
     val (simulateFork) = rememberPreference(SimulateForkKey, false)
     val officialBuild = remember(context) { StoreSignature.isOfficial(context) }
     val blocked = !officialBuild || simulateFork || (account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
-    Crossfade(targetState = !blocked && account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
+    Crossfade(targetState = !blocked && false, animationSpec = tween(260), label = "socials") { signedIn ->
         if (signedIn) {
             SocialProfileContent(
                 navController = navController,
