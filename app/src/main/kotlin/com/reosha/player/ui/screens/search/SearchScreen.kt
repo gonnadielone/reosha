@@ -354,7 +354,7 @@ fun SearchScreen(
                             navController = navController,
                             people = peopleState.people,
                             myId = peopleState.myId,
-                            onToggleFollow = peopleViewModel::toggleFollow,
+                            onToggleFollow = {},
                         )
                     }
                 }

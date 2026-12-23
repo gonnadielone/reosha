@@ -257,7 +257,7 @@ fun OnlineSearchScreen(
                     onDismiss()
                     navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
                 },
-                onFollow = { peopleViewModel.toggleFollow(person) },
+                onFollow = { {} },
                 modifier = Modifier.animateItem(),
                 textColor = MaterialTheme.colorScheme.onSurface,
                 softColor = MaterialTheme.colorScheme.onSurfaceVariant,

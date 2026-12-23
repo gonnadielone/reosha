@@ -173,7 +173,7 @@ fun SearchSidePane(
                 expandedTop = searchTopBarHeight() - searchActiveTopPadding(),
                 people = peopleState.people,
                 myId = peopleState.myId,
-                onToggleFollow = peopleViewModel::toggleFollow,
+                onToggleFollow = {},
             )
         }
 

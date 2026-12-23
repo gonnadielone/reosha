@@ -371,7 +371,7 @@ fun OnlineSearchResult(
                             SearchStatusMessage(
                                 message = stringResource(R.string.socials_offline),
                                 actionLabel = stringResource(R.string.retry),
-                                onAction = peopleViewModel::retry,
+                                onAction = {},
                             )
                         }
                         peopleState.people.isEmpty() -> item(key = "users_empty") {
@@ -390,7 +390,7 @@ fun OnlineSearchResult(
                                         onOpen = {
                                             navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
                                         },
-                                        onFollow = { peopleViewModel.toggleFollow(person) },
+                                        onFollow = { {} },
                                         textColor = SearchColors.Primary,
                                         softColor = SearchColors.Secondary,
                                     )
@@ -702,7 +702,7 @@ fun OnlineSearchResult(
                                         onOpen = {
                                             navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
                                         },
-                                        onFollow = { peopleViewModel.toggleFollow(person) },
+                                        onFollow = { {} },
                                         textColor = SearchColors.Primary,
                                         softColor = SearchColors.Secondary,
                                     )
@@ -860,7 +860,7 @@ fun OnlineSearchResult(
                             topPadding = searchActiveTopPadding(),
                             people = peopleState.people,
                             myId = peopleState.myId,
-                            onToggleFollow = peopleViewModel::toggleFollow,
+                            onToggleFollow = {},
                         )
                     }
                 }
