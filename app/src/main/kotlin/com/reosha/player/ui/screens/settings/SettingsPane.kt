@@ -30,7 +30,6 @@ import com.reosha.player.ui.screens.settings.importsync.ImportSyncRoute
 import com.reosha.player.ui.screens.settings.integrations.IntegrationsRoute
 import com.reosha.player.ui.screens.settings.integrations.ScrobbleServiceRoute
 import com.reosha.player.ui.screens.settings.integrations.backup.BackupRoute
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordRoute
 import com.reosha.player.ui.screens.settings.modules.ModulesRoute
 import com.reosha.player.ui.screens.settings.storage.StorageRoute
 import com.reosha.player.ui.theme.InterFontFamily
@@ -55,7 +54,6 @@ val SettingsPaneRoutes = setOf(
     SecuritySettingsRoute,
     IntegrationsRoute,
     com.reosha.player.ui.screens.settings.integrations.IntegrationManageRoutePattern,
-    DiscordRoute,
     ScrobbleServiceRoute,
     BackupRoute,
     ProxySettingsRoute,

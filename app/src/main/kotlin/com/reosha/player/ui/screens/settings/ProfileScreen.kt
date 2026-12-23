@@ -173,7 +173,6 @@ import com.reosha.player.ui.screens.recap.recapBarcodeCaption
 import com.reosha.player.ui.screens.recap.recapBarcodePayload
 import com.reosha.player.ui.screens.recap.recapDots
 import com.reosha.player.ui.screens.recap.rememberRecapTime
-import com.reosha.player.core.updater.DiscordUrl
 import com.reosha.player.ui.screens.settings.devspace.DevAvatar
 import com.reosha.player.ui.screens.settings.devspace.DevPeople
 import com.reosha.player.ui.screens.settings.devspace.DevPlaygroundRoute

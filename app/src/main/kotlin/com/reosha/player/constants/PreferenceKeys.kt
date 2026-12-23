@@ -425,7 +425,6 @@ val AllowHttpKey = booleanPreferencesKey("allowHttp")
 val AllowLocalNetworkKey = booleanPreferencesKey("allowLocalNetwork")
 
 // the status comes down the moment the music pauses, instead of staying up frozen for ten minutes
-val DiscordClearOnPauseKey = booleanPreferencesKey("discordPresenceClearOnPause")
 
 val EnableGoogleCastKey = booleanPreferencesKey("enableGoogleCast")
 
@@ -1502,7 +1501,6 @@ val DonateOpenPromptAtKey = longPreferencesKey("donateOpenPromptAt")
 // one-off lyrics cache clears (App.kt). raise LyricsCacheWipeGeneration to clear it again in a later release
 val LyricsCacheWipeKey = intPreferencesKey("lyricsCacheWipe")
 const val LyricsCacheWipeGeneration = 1
-val DiscordCanvasFpsKey = intPreferencesKey("discordPresenceCanvasFps")
 
 // which version of the module store's terms was agreed to; 0 means never, and a newer version asks again
 val ModuleStoreTermsKey = intPreferencesKey("moduleStoreTerms")

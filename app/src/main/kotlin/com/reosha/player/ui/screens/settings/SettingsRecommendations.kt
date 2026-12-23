@@ -48,7 +48,6 @@ import com.reosha.player.constants.BlurQualityKey
 import com.reosha.player.constants.CanvasThumbnailAnimationKey
 import com.reosha.player.constants.CrossmixMode
 import com.reosha.player.constants.DataSaverKey
-import com.reosha.player.constants.DiscordAccessTokenKey
 import com.reosha.player.constants.FloatingLyricsKey
 import com.reosha.player.constants.HomeStyleKey
 import com.reosha.player.constants.LarpModeKey
@@ -69,7 +68,6 @@ import com.reosha.player.scrobble.ScrobbleSite
 import com.reosha.player.ui.component.SettingsHighlight
 import com.reosha.player.ui.screens.devices.DeviceIntegrationRoute
 import com.reosha.player.ui.screens.settings.importsync.ImportSyncRoute
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordRoute
 import com.reosha.player.ui.screens.settings.integrations.scrobbleServiceRoute
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
@@ -292,9 +290,8 @@ private val RecommendedOptions = listOf(
     RecommendedSetting(
         titleRes = R.string.settings_rec_discord,
         pageRes = R.string.integrations,
-        route = DiscordRoute,
+        route = IntegrationRoute,
         icon = { painterResource(R.drawable.discord) },
-        applies = { it.prefs[DiscordAccessTokenKey].isNullOrEmpty() },
     ),
     RecommendedSetting(
         titleRes = R.string.settings_rec_import,

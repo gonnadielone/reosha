@@ -38,10 +38,6 @@ import com.reosha.player.constants.AllowHttpKey
 import com.reosha.player.constants.AllowLocalNetworkKey
 import com.reosha.player.module.AccountState
 import com.reosha.player.ui.screens.settings.SecuritySettingsRoute
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCard
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCardTitle
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordColors
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordTextField
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.rememberPreference
@@ -72,6 +68,26 @@ internal fun NavidromeSignInForm(
     val looksLocal = trimmedUrl.contains("192.168.") || trimmedUrl.contains("10.") ||
         trimmedUrl.contains("100.") || trimmedUrl.contains(".local") || trimmedUrl.contains(".ts.net")
     val needsLocalHint = looksLocal && !allowLocalNet
+
+@Composable
+private fun DiscordCard(content: @Composable () -> Unit) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color(0xFFF3F3F3), shadowElevation = 1.dp) { content }
+}
+
+@Composable
+private fun DiscordCardTitle(text: String) {
+    Text(text = text, color = Color(0xFF007AFF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun DiscordTextField(value: String, onValueChange: (String) -> Unit, hint: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(hint) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
 
     DiscordCard {
         DiscordCardTitle(stringResource(R.string.navidrome_connect_title))
@@ -106,12 +122,12 @@ internal fun NavidromeSignInForm(
                     .weight(1f)
                     .height(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (tokenSelected) Color.White else DiscordColors.Field)
+                    .background(if (tokenSelected) Color.White else Color(0xFFF3F3F3))
                     .clickable { legacyAuth = false },
             ) {
                 Text(
                     text = stringResource(R.string.navidrome_auth_token),
-                    color = if (tokenSelected) Color.Black else DiscordColors.Secondary,
+                    color = if (tokenSelected) Color.Black else Color(0xFF555555),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -122,12 +138,12 @@ internal fun NavidromeSignInForm(
                     .weight(1f)
                     .height(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (!tokenSelected) Color.White else DiscordColors.Field)
+                    .background(if (!tokenSelected) Color.White else Color(0xFFF3F3F3))
                     .clickable { legacyAuth = true },
             ) {
                 Text(
                     text = stringResource(R.string.navidrome_auth_legacy),
-                    color = if (!tokenSelected) Color.Black else DiscordColors.Secondary,
+                    color = if (!tokenSelected) Color.Black else Color(0xFF555555),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -171,7 +187,7 @@ internal fun NavidromeSignInForm(
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(CircleShape)
-                .background(if (canSubmit) Color.White else DiscordColors.Field)
+                .background(if (canSubmit) Color.White else Color(0xFFF3F3F3))
                 .clickable(enabled = canSubmit) {
                     connecting = true
                     connectError = null
@@ -217,7 +233,7 @@ internal fun NavidromeSignInForm(
             } else {
                 Text(
                     text = stringResource(R.string.navidrome_connect_button),
-                    color = if (canSubmit) Color.Black else DiscordColors.Secondary,
+                    color = if (canSubmit) Color.Black else Color(0xFF555555),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )

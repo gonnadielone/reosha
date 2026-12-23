@@ -42,10 +42,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.reosha.player.R
 import com.reosha.player.module.AccountState
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCard
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCardTitle
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordColors
-import com.reosha.player.ui.screens.settings.integrations.discord.DiscordTextField
+import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCard
+import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCardTitle
+import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationColors
+import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationTextField
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.IntegrationTab
@@ -59,7 +59,7 @@ internal fun PackMissingHeroCard(
     brandTint: Color,
     onOpenModules: () -> Unit,
 ) {
-    DiscordCard {
+    IntegrationCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
@@ -77,13 +77,13 @@ internal fun PackMissingHeroCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.svc_pack_missing_title, title),
-                    color = DiscordColors.Primary,
+                    color = IntegrationPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = stringResource(R.string.svc_pack_missing_body, title),
-                    color = DiscordColors.Secondary,
+                    color = IntegrationSecondary,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     modifier = Modifier.padding(top = 3.dp),
@@ -94,7 +94,7 @@ internal fun PackMissingHeroCard(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = highlights,
-                color = DiscordColors.Primary.copy(alpha = 0.85f),
+                color = IntegrationPrimary.copy(alpha = 0.85f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
@@ -144,7 +144,7 @@ internal fun ServiceAccountHeroCard(
         }
     }
 
-    DiscordCard {
+    IntegrationCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
@@ -157,7 +157,7 @@ internal fun ServiceAccountHeroCard(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .background(DiscordColors.Field),
+                        .background(IntegrationField),
                 )
             } else {
                 Image(
@@ -178,7 +178,7 @@ internal fun ServiceAccountHeroCard(
                         expired != null -> expired.reason
                         else -> stringResource(R.string.svc_integration_not_connected)
                     },
-                    color = DiscordColors.Primary,
+                    color = IntegrationPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -195,7 +195,7 @@ internal fun ServiceAccountHeroCard(
                 }
                 Text(
                     text = sub,
-                    color = DiscordColors.Secondary,
+                    color = IntegrationSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -207,7 +207,7 @@ internal fun ServiceAccountHeroCard(
                     Icon(
                         painter = painterResource(R.drawable.link),
                         contentDescription = stringResource(R.string.svc_integration_copy_link),
-                        tint = DiscordColors.Secondary,
+                        tint = IntegrationSecondary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -244,7 +244,7 @@ internal fun ServiceAccountHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(DiscordColors.FieldSelected)
+                    .background(IntegrationFieldSelected)
                     .clickable(onClick = onOpenModuleSettings)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
@@ -272,7 +272,7 @@ internal fun BadgeChip(text: String, dotColor: Color?) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(CircleShape)
-            .background(DiscordColors.Field)
+            .background(IntegrationField)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         if (dotColor != null) {
@@ -286,7 +286,7 @@ internal fun BadgeChip(text: String, dotColor: Color?) {
         }
         Text(
             text = text,
-            color = DiscordColors.Primary.copy(alpha = 0.85f),
+            color = IntegrationPrimary.copy(alpha = 0.85f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -308,7 +308,7 @@ internal fun CompactPillAction(
         modifier = modifier
             .height(40.dp)
             .clip(CircleShape)
-            .background(DiscordColors.Card)
+            .background(IntegrationField)
             .clickable(enabled = !loading, onClick = onClick)
             .padding(horizontal = 10.dp),
     ) {
@@ -341,10 +341,10 @@ internal fun ServiceLinkPasteCard(
     onImport: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
-    DiscordCard {
-        DiscordCardTitle(stringResource(R.string.svc_integration_paste_link_title))
+    IntegrationCard {
+        IntegrationCardTitle(stringResource(R.string.svc_integration_paste_link_title))
         Spacer(Modifier.height(10.dp))
-        DiscordTextField(
+        IntegrationTextField(
             value = value,
             onValueChange = onValueChange,
             hint = stringResource(R.string.svc_integration_paste_link_hint, serviceName),
@@ -368,7 +368,7 @@ internal fun ServiceLinkPasteCard(
                     .weight(1f)
                     .height(38.dp)
                     .clip(CircleShape)
-                    .background(DiscordColors.Field)
+                    .background(IntegrationField)
                     .clickable(enabled = !resolving) {
                         clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let(onValueChange)
                     },
@@ -387,7 +387,7 @@ internal fun ServiceLinkPasteCard(
                     .weight(1f)
                     .height(38.dp)
                     .clip(CircleShape)
-                    .background(if (canImport) Color.White else DiscordColors.FieldSelected)
+                    .background(if (canImport) Color.White else IntegrationFieldSelected)
                     .clickable(enabled = canImport, onClick = onImport),
             ) {
                 if (resolving) {
@@ -399,7 +399,7 @@ internal fun ServiceLinkPasteCard(
                 } else {
                     Text(
                         text = stringResource(R.string.svc_integration_import_button),
-                        color = if (canImport) Color.Black else DiscordColors.Secondary,
+                        color = if (canImport) Color.Black else IntegrationSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -426,7 +426,7 @@ internal fun ServiceSegmentedTabs(
             .fillMaxWidth()
             .height(40.dp)
             .clip(CircleShape)
-            .background(DiscordColors.Field)
+            .background(IntegrationField)
             .padding(4.dp),
     ) {
         tabs.forEach { tab ->
@@ -438,12 +438,12 @@ internal fun ServiceSegmentedTabs(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(if (active) DiscordColors.FieldSelected else Color.Transparent)
+                    .background(if (active) IntegrationFieldSelected else Color.Transparent)
                     .clickable { onSelect(tab) },
             ) {
                 Text(
                     text = label,
-                    color = if (active) DiscordColors.Primary else DiscordColors.Secondary,
+                    color = if (active) IntegrationPrimary else IntegrationSecondary,
                     fontSize = 13.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
