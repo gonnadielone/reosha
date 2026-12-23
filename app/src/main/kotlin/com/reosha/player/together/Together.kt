@@ -409,7 +409,7 @@ class Together @Inject constructor(
     private suspend fun sayHello() {
         val current = _room.value ?: return
         // other people's servers only ever get the name this phone goes by, never a login
-        val me = (socials.account.value as? SocialAccount.SignedIn)?.me
+        val me = null
         val name = (if (current.local) me?.name else null)?.takeIf { it.isNotBlank() }
             ?: context.dataStore.data.first()[UsernameKey]?.takeIf { it.isNotBlank() }
             ?: android.os.Build.MODEL
