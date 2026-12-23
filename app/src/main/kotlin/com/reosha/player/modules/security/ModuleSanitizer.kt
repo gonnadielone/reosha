@@ -10,7 +10,7 @@ internal object ModuleSanitizer {
     private val ValidNavArg = Regex("^[A-Za-z0-9._~:+=-]{1,160}$")
 
     private val ReservedIds = setOf(
-        "youtube", "settings", "source_modules", "module_looks", "default",
+        "youtube", "settings", "source_modules", "module_browser", "module_looks", "default",
     )
 
     // never lets "." or ".." slip into a folder or prefs name
@@ -72,9 +72,10 @@ internal object ModuleSanitizer {
 
     private const val MaxHeaders = 32
     private const val MaxHeaderName = 128
-    private const val MaxHeaderValue = 4096
+    // long enough for a sign-in cookie or a long bearer token, which used to be dropped without a word
+    private const val MaxHeaderValue = 16_384
 
     private val ForbiddenHeaders = setOf(
-        "host", "proxy-authorization", "x-reosha-sign", "x-reosha-time", "transfer-encoding", "content-length",
+        "host", "proxy-authorization", "x-mochy-sign", "x-mochy-time", "transfer-encoding", "content-length",
     )
 }

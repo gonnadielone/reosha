@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -69,15 +67,14 @@ import com.reosha.player.mixit.TempoSyncDirection
 import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.component.SheetPillButton
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.resize
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Stacked Effects Picker Sheet (matching Screen 1 of the Mix It concept).
- * Pushes cleanly over the Transition Editor via Reosha's [PopupSheetState].
- */
+// the stacked effects picker sheet from the mix it concept, pushed cleanly over the transition editor through the popup sheet state
 internal fun PopupSheetState.showMixItEffectsPicker(
     isOutgoing: Boolean,
     songTitle: String,
@@ -114,7 +111,10 @@ internal fun PopupSheetState.showMixItEffectsPicker(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = (if (isOutgoing) "Song 1 · " else "Song 2 · ") + songTitle,
+                text = stringResource(
+                    if (isOutgoing) R.string.mixit_effects_song1_title else R.string.mixit_effects_song2_title,
+                    songTitle,
+                ),
                 fontFamily = InterFontFamily,
                 fontSize = 13.sp,
                 color = MixItColors.TextSecondary,
@@ -141,7 +141,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
                         Text(
-                            text = fx.label,
+                            text = stringResource(fx.labelRes),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
@@ -171,10 +171,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
     }
 }
 
-/**
- * Yellow "Mix" Sound Stems Sheet — tactile sliders for reducing/shaping Voice, Bass & Drums, and
- * Instruments independently on Song 1 and Song 2 during the transition.
- */
+// the yellow mix sound stems sheet, tactile sliders for reducing and shaping voice, bass and drums, and instruments independently on song 1 and song 2 during the transition
 internal fun PopupSheetState.showMixItStemMixer(
     initialDraft: PlaylistTransition,
     outSong: Song,
@@ -308,12 +305,12 @@ internal fun PopupSheetState.showMixItStemMixer(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                data class QuickStem(val label: String, val v: Float, val b: Float, val i: Float)
+                data class QuickStem(val labelRes: Int, val v: Float, val b: Float, val i: Float)
                 val chips = listOf(
-                    QuickStem("Full", 1f, 1f, 1f),
-                    QuickStem("No Voice", 0f, 1f, 1f),
-                    QuickStem("No Bass", 1f, 0f, 1f),
-                    QuickStem("Vocals", 1f, 0.1f, 0.12f),
+                    QuickStem(R.string.mixit_stem_full, 1f, 1f, 1f),
+                    QuickStem(R.string.mixit_stem_no_voice, 0f, 1f, 1f),
+                    QuickStem(R.string.mixit_stem_no_bass, 1f, 0f, 1f),
+                    QuickStem(R.string.mixit_stem_vocals, 1f, 0.1f, 0.12f),
                 )
                 chips.forEach { chip ->
                     val matches = abs(voice - chip.v) < 0.06f && abs(bass - chip.b) < 0.06f && abs(inst - chip.i) < 0.06f
@@ -332,7 +329,7 @@ internal fun PopupSheetState.showMixItStemMixer(
                             .padding(vertical = 7.dp),
                     ) {
                         Text(
-                            text = chip.label,
+                            text = stringResource(chip.labelRes),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,
@@ -425,7 +422,7 @@ private fun StemSliderRow(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (pct == 0) "CUT" else "$pct%",
+                text = if (pct == 0) stringResource(R.string.mixit_stem_cut) else "$pct%",
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
@@ -535,7 +532,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
                             .padding(horizontal = 16.dp, vertical = 13.dp),
                     ) {
                         Text(
-                            text = preset.title,
+                            text = stringResource(preset.titleRes),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
@@ -543,7 +540,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "${preset.durationBeats} beats",
+                            text = stringResource(R.string.mixit_beats_count, preset.durationBeats),
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             color = MixItColors.Gold.copy(alpha = 0.9f),
@@ -559,10 +556,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
     }
 }
 
-/**
- * Visual Beat-Matching Customizer — shows a live visual BPM sync diagram between Song 1 and Song 2
- * (direction arrow + animated dual beat-grid lock) with zero nasty verbose descriptions.
- */
+// the visual beat matching customizer, a live bpm sync diagram between song 1 and song 2 with a direction arrow and an animated dual beat grid lock
 internal fun PopupSheetState.showMixItBeatMatchCustomizer(
     initialDraft: PlaylistTransition,
     outSong: Song,
@@ -623,10 +617,10 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val modeLabels = listOf(
-                    MixItBeatMatchMode.AUTO to "Auto",
-                    MixItBeatMatchMode.MATCH_OUT to "Song 1",
-                    MixItBeatMatchMode.MATCH_IN to "Song 2",
-                    MixItBeatMatchMode.OFF to "Off",
+                    MixItBeatMatchMode.AUTO to R.string.lab_transition_auto,
+                    MixItBeatMatchMode.MATCH_OUT to R.string.mixit_song1,
+                    MixItBeatMatchMode.MATCH_IN to R.string.mixit_song2,
+                    MixItBeatMatchMode.OFF to R.string.xmix_off,
                 )
                 modeLabels.forEach { (option, shortTitle) ->
                     val selected = mode == option && working.customSpeedRatio == 0f
@@ -649,7 +643,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
                             },
                     ) {
                         Text(
-                            text = shortTitle,
+                            text = stringResource(shortTitle),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
@@ -702,7 +696,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
 
             Spacer(Modifier.height(12.dp))
 
-            // Compact Switch Card (title + switch only — clean, zero clutter!)
+            // Compact Switch Card (title + switch only - clean, zero clutter!)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -838,8 +832,11 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = if (working.customSpeedRatio == 0f) "Auto · ${(activeRatio * 100).roundToInt()}%"
-                        else "${(working.customSpeedRatio * 100).roundToInt()}%",
+                        text = if (working.customSpeedRatio == 0f) {
+                            stringResource(R.string.mixit_auto_percent, (activeRatio * 100).roundToInt())
+                        } else {
+                            "${(working.customSpeedRatio * 100).roundToInt()}%"
+                        },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -872,10 +869,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
     }
 }
 
-/**
- * Visual Song 1 ⇄ Song 2 Beat-Match Stage showing artwork, BPM, directional sync arrow, and
- * animated dual-track beat grid pulses that visually lock together when beat-matching is active.
- */
+// the visual song 1 to song 2 beat match stage, artwork, bpm, a directional sync arrow and animated dual track beat grid pulses that lock together when beat matching is on
 @Composable
 private fun VisualBeatMatchStage(
     outSong: Song,
@@ -896,9 +890,9 @@ private fun VisualBeatMatchStage(
 
     val song1Adapts = summary.direction == TempoSyncDirection.SONG1_TO_SONG2
     val song2Adapts = summary.direction == TempoSyncDirection.SONG2_TO_SONG1
-    val outBpmText = summary.outBpm?.let { "${it.roundToInt()} BPM" } ?: "-- BPM"
-    val inBpmText = summary.inBpm?.let { "${it.roundToInt()} BPM" } ?: "-- BPM"
-    val syncedText = summary.syncedBpm?.let { "${it.roundToInt()} BPM" }
+    val outBpmText = stringResource(R.string.aa_bpm, summary.outBpm?.roundToInt()?.toString() ?: "--")
+    val inBpmText = stringResource(R.string.aa_bpm, summary.inBpm?.roundToInt()?.toString() ?: "--")
+    val syncedText = summary.syncedBpm?.let { stringResource(R.string.aa_bpm, it.roundToInt().toString()) }
 
     Column(
         modifier = Modifier
@@ -938,7 +932,7 @@ private fun VisualBeatMatchStage(
                     TempoSyncDirection.SONG1_TO_SONG2 -> "◀──"
                     TempoSyncDirection.NATURAL_LOCK -> "══"
                     TempoSyncDirection.GAP -> "· ·"
-                    TempoSyncDirection.NONE -> "—"
+                    TempoSyncDirection.NONE -> "-"
                 }
                 Text(
                     text = arrowSymbol,
@@ -957,9 +951,9 @@ private fun VisualBeatMatchStage(
                         val p = ((summary.outSpeed - 1f) * 100f).roundToInt()
                         if (p >= 0) "+$p%" else "$p%"
                     }
-                    summary.direction == TempoSyncDirection.NATURAL_LOCK -> "LOCK"
-                    summary.direction == TempoSyncDirection.GAP -> "FREE"
-                    else -> "OFF"
+                    summary.direction == TempoSyncDirection.NATURAL_LOCK -> stringResource(R.string.mixit_sync_tag_lock)
+                    summary.direction == TempoSyncDirection.GAP -> stringResource(R.string.mixit_sync_tag_free)
+                    else -> stringResource(R.string.lab_status_off)
                 }
                 Text(
                     text = pctTag,
@@ -1109,9 +1103,7 @@ private fun VisualTrackSyncTile(
     }
 }
 
-/**
- * Playlist-level Mix It Settings Sheet: toggle Mix It on/off, pick unconfigured fallback, or reset all.
- */
+// playlist level mix it settings sheet, toggle mix it on or off, pick the unconfigured fallback or reset all
 internal fun PopupSheetState.showMixItPlaylistOptions(
     mixItEnabled: Boolean,
     currentFallback: MixItFallbackMode,
@@ -1198,7 +1190,7 @@ internal fun PopupSheetState.showMixItPlaylistOptions(
                             .padding(horizontal = 14.dp, vertical = 13.dp),
                     ) {
                         Text(
-                            text = option.label,
+                            text = stringResource(option.labelRes),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.5.sp,

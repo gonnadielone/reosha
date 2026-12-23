@@ -2,6 +2,7 @@
 
 package com.reosha.player.ui.screens.setup.onboarding
 
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,8 +51,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reosha.player.ui.component.AppSwitch
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
 import com.reosha.player.ui.component.RemoteFocus
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 internal object Onb {
     val Page = Color(0xFF1C1C1C)
@@ -252,7 +253,7 @@ internal fun OnbTextField(
 internal fun OnbCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    shape: CornerBasedShape = RoundedCornerShape(24.dp),
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }

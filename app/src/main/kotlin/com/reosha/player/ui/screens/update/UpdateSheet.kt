@@ -1,5 +1,6 @@
 package com.reosha.player.ui.screens.update
 
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -40,8 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +87,6 @@ import com.reosha.player.core.updater.apkFileFor
 import com.reosha.player.core.updater.downloadApk
 import com.reosha.player.core.updater.formatBytes
 import com.reosha.player.core.updater.getLatestRelease
-import com.reosha.player.core.updater.getNewReoshaRelease
 import com.reosha.player.core.updater.getPreviousRelease
 import com.reosha.player.core.updater.installApk
 import com.reosha.player.core.updater.isDownloaded
@@ -99,20 +97,29 @@ import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.component.pressBounce
 import com.reosha.player.ui.player.menu.MenuRowSurface
 import com.reosha.player.ui.player.menu.MenuSurface
+import com.reosha.player.ui.screens.donate.showSupportSheet
 import kotlinx.coroutines.launch
 import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.sheetHandleRoom
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 @Composable
-fun rememberUpdateState(): androidx.compose.runtime.State<UpdateState> {
+fun rememberUpdateState(deferForLaunch: Boolean = false): androidx.compose.runtime.State<UpdateState> {
     val context = LocalContext.current
     val state = remember { mutableStateOf<UpdateState>(UpdateState.Checking) }
-    LaunchedEffect(Unit) { state.value = checkUpdate(updateChannel(context), force = false) }
+    LaunchedEffect(deferForLaunch) {
+        if (deferForLaunch) {
+            // wait until launch intro completes so cold start skips eager github network traffic
+            com.reosha.player.ui.launch.LaunchGate.awaitIntro()
+        }
+        state.value = checkUpdate(context, updateChannel(context), force = false)
+    }
     return state
 }
 
 /** asks github (or the shared copy, unless force is set) whether a newer release is out on the channel */
-private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateState =
+private suspend fun checkUpdate(context: Context, channel: UpdateChannel, force: Boolean): UpdateState =
     getLatestRelease(channel, force).fold(
         onSuccess = { release ->
             when {
@@ -121,7 +128,7 @@ private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateS
                 else -> UpdateState.UpToDate
             }
         },
-        onFailure = { UpdateState.Failed(it.message ?: "Couldn't reach GitHub") },
+        onFailure = { UpdateState.Failed(it.message ?: context.getString(R.string.sweep2_update_github_unreachable)) },
     )
 
 /** shows the app version sheet as a PopupSheet, see docs/popup-sheet.skill.md */
@@ -146,7 +153,7 @@ private fun PopupSheetState.showUpdateDetailSheet(release: GithubRelease) {
 }
 
 @Composable
-internal fun SheetPrimaryButton(text: String, onClick: () -> Unit) {
+internal fun SheetPrimaryButton(text: String, onClick: () -> Unit, primary: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
@@ -154,11 +161,18 @@ internal fun SheetPrimaryButton(text: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(50.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.26f))
+            // primary is the available look the app's other pills use: solid white with dark text
+            .background(if (primary) Color.White else Color.White.copy(alpha = 0.26f))
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+        Text(
+            text = text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
+            color = if (primary) Color.Black else Color.Unspecified,
+        )
     }
 }
 
@@ -182,15 +196,12 @@ private fun ColumnScope.UpdateSheetContent(
     // the newest plain release, which decides the badge and whether a nightly may switch back
     var latestRelease by remember { mutableStateOf<GithubRelease?>(null) }
     var previous by remember { mutableStateOf<GithubRelease?>(null) }
-    // the new reosha (10.0.0 on) once it's out on this channel, a separate app this one moves people to
-    var newReosha by remember { mutableStateOf<GithubRelease?>(null) }
 
     suspend fun refresh(force: Boolean) {
-        state = checkUpdate(channel, force)
+        state = checkUpdate(context, channel, force)
         // a failed check keeps what it knew, so the rows don't vanish when offline
         getLatestRelease(UpdateChannel.Release).onSuccess { latestRelease = it }
         getPreviousRelease(channel).onSuccess { previous = it }
-        getNewReoshaRelease(channel).onSuccess { newReosha = it }
     }
     // the shared copy answers instantly when the app already checked on launch, and again after a channel switch
     LaunchedEffect(channel) { refresh(force = false) }
@@ -212,7 +223,7 @@ private fun ColumnScope.UpdateSheetContent(
     Box(Modifier.fillMaxWidth()) {
         // centred just inside the sheet's top-right corner so its edge cuts the ring off, no size of its own so it never pushes content around
         VersionRing(
-            text = "REOSHA $installed",
+            text = "MOCHY $installed",
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .layout { measurable, constraints ->
@@ -233,7 +244,7 @@ private fun ColumnScope.UpdateSheetContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_reosha_symbol),
+                    painter = painterResource(R.drawable.ic_mochy_mark),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(38.dp),
@@ -241,7 +252,7 @@ private fun ColumnScope.UpdateSheetContent(
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Reosha", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Text(stringResource(R.string.app_name), fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     installed,
@@ -286,19 +297,6 @@ private fun ColumnScope.UpdateSheetContent(
                         )
                     }
                 }
-                AnimatedVisibility(
-                    visible = newReosha != null,
-                    enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
-                    newReosha?.let { release ->
-                        ActionRow(
-                            icon = R.drawable.deployed_app_update,
-                            label = stringResource(R.string.move_version_row, parseFullVersion(release.version).major),
-                            onClick = { popup.showNewReoshaSheet(release) },
-                        )
-                    }
-                }
                 if (channel == UpdateChannel.Release) {
                     ActionRow(
                         icon = R.drawable.bedtime,
@@ -326,6 +324,11 @@ private fun ColumnScope.UpdateSheetContent(
                     icon = R.drawable.info,
                     label = stringResource(R.string.about_app),
                     onClick = { popup.showAboutSheet(onOpenDevSpace = onOpenDevSpace) },
+                )
+                ActionRow(
+                    icon = R.drawable.favorite,
+                    label = stringResource(R.string.update_help_us),
+                    onClick = { popup.showSupportSheet() },
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -519,7 +522,8 @@ private fun ActionRow(
     }
 }
 
-const val UpdateHeadline = "Theres an update~!"
+@Composable
+fun UpdateHeadline(): String = stringResource(R.string.sweep2_update_headline)
 
 @Composable
 private fun ColumnScope.UpdateDetailContent(
@@ -568,7 +572,7 @@ private fun ColumnScope.UpdateDetailContent(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Icon(
-            painter = painterResource(R.drawable.ic_reosha_symbol),
+            painter = painterResource(R.drawable.ic_mochy_mark),
             contentDescription = null,
             modifier = Modifier.size(22.dp),
         )
@@ -623,14 +627,14 @@ private fun ColumnScope.UpdateDetailContent(
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = release.apkName ?: "reosha.apk",
+                text = release.apkName ?: "mochy.apk",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes)}",
+                text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes, stringResource(R.string.final_unknown_size))}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -755,7 +759,7 @@ internal fun AppIconImage(modifier: Modifier = Modifier) {
             modifier = modifier.background(MenuSurface),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_reosha_symbol),
+                painter = painterResource(R.drawable.ic_mochy_mark),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(0.6f),
             )

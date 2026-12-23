@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -65,6 +63,8 @@ import com.reosha.player.ui.component.SheetSearchField
 import com.reosha.player.ui.component.detail.PlaylistSelectTick
 import com.reosha.player.ui.screens.library.showConfirm
 import com.reosha.player.ui.screens.playlist.SheetNote
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.resize
 import com.reosha.player.viewmodels.DownloadedSong
 import com.reosha.player.viewmodels.StorageViewModel

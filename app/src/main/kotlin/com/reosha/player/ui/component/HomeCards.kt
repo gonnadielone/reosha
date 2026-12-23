@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,8 +47,13 @@ import androidx.compose.ui.unit.sp
 import com.reosha.player.LocalGridItemSize
 import com.reosha.player.R
 import com.reosha.player.constants.GridItemSize
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.LookTheme
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.lookFill
 import com.reosha.player.ui.theme.globalTextStyle
 import com.reosha.player.ui.theme.headingTextStyle
+import com.reosha.player.ui.theme.squarable
 import com.reosha.player.ui.theme.subheadingTextStyle
 import coil3.compose.AsyncImage
 
@@ -86,13 +89,10 @@ private val HomeRankStyleCache = headingTextStyle(
 private val HomeRankStyle: TextStyle get() = HomeRankStyleCache.current()
 
 private val SectionLabelColor = Color.White.copy(alpha = 0.69f)
-private val HomeRowShape = RoundedCornerShape(14.dp)
+private val HomeRowShape by squarable { RoundedCornerShape(14.dp) }
 val HomeRowHeight = 54.dp
 
-/**
- * A song row's height: [HomeRowHeight], or taller when a big system font size makes the title and
- * artist lines need more room. A fixed 54dp cut both lines off at the top and bottom.
- */
+// a song row's height, the home row height or taller when a big system font makes the title and artist lines need more room, a fixed 54dp cut both lines off at the top and bottom
 @Composable
 fun homeRowHeight(): Dp {
     val linesHeight = with(LocalDensity.current) { (HomeRowTitleLineHeight.value + HomeCardSubtitleStyle.lineHeight.value).sp.toDp() }
@@ -114,10 +114,7 @@ val HomeCardHighlight = RoundedHighlight(cornerRadius = HomeCardCornerRadius + 6
 fun homeCardSize(): Dp =
     if (LocalGridItemSize.current == GridItemSize.BIG) 137.dp else 104.dp
 
-/**
- * "Recently Played >" style header. the whole line is the tap target, so pressing it lights a
- * pill from one side of the screen to the other; the dots play the whole section on their own.
- */
+// recently played style header, the whole line is the tap target so pressing it lights a pill from one side of the screen to the other, and the dots play the whole section on their own
 @Composable
 fun HomeSectionTitle(
     title: String,
@@ -126,6 +123,7 @@ fun HomeSectionTitle(
     thumbnail: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -136,7 +134,10 @@ fun HomeSectionTitle(
                     Modifier.clickable(
                         interactionSource = null,
                         indication = SectionTitleHighlight,
-                        onClick = onClick,
+                        onClick = {
+                            haptics.play(HapticCue.TAP)
+                            onClick()
+                        },
                     )
                 } else {
                     Modifier
@@ -363,10 +364,7 @@ fun HomeVideoCard(
     }
 }
 
-/**
- * the "list" and "Rank" rows: 54dp cover, two lines, a small more button. [rank] adds the big number.
- * No [onMoreClick], no button: the Library's lists use these rows and open the menu on long press.
- */
+// the list and rank rows with a 54dp cover, two lines and a small more button, rank adds the big number, with no more click there's no button and the library's lists use these rows and open the menu on long press
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeTrackRow(
@@ -386,9 +384,11 @@ fun HomeTrackRow(
     coverModifier: Modifier = Modifier,
     /** A song's id: marks the row when the song is downloaded or an imported file. */
     songId: String? = null,
+    /** something small at the end of the row, like a local file's format */
+    trailing: (@Composable () -> Unit)? = null,
 ) = HomeTrackRow(
     thumbnailUrl, title, subtitle, isActive, { isPlaying }, onClick, onLongClick, onMoreClick, modifier,
-    rank, coverShape, coverModifier, songId,
+    rank, coverShape, coverModifier, songId, trailing,
 )
 
 // isPlaying is read only inside the cover's indicator, so a play or pause doesn't recompose every row
@@ -408,16 +408,25 @@ fun HomeTrackRow(
     coverShape: Shape = RoundedCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
     coverModifier: Modifier = Modifier,
     songId: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(homeRowHeight())
+            .songRow(songId, title, subtitle, thumbnailUrl)
             .combinedClickable(
                 interactionSource = null,
                 indication = TrackRowHighlight,
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onClick()
+                },
+                onLongClick = {
+                    haptics.play(HapticCue.LONG_PRESS)
+                    onLongClick()
+                },
             ),
     ) {
         if (rank != null) {
@@ -440,6 +449,7 @@ fun HomeTrackRow(
                 isActive = isActive,
                 isPlaying = isPlaying,
                 shape = coverShape,
+                imageSizePx = 192,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -464,12 +474,16 @@ fun HomeTrackRow(
                 )
             }
         }
+        trailing?.invoke()
         if (onMoreClick != null) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onMoreClick),
+                .clickable {
+                    haptics.play(HapticCue.TAP)
+                    onMoreClick()
+                },
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -537,6 +551,7 @@ fun HomeHopInCard(
     sharedElementKey: String? = null,
     cover: (@Composable (Dp, Shape) -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     val radius = (HomeCardCornerRadius * 0.65f).coerceIn(0.dp, 18.dp)
     val shape = RoundedCornerShape(radius)
 
@@ -545,10 +560,16 @@ fun HomeHopInCard(
         modifier = modifier
             .height(HopInCardHeight)
             .clip(shape)
-            .background(HopInCardBg)
+            .lookFill(LookTheme.cardFill(HopInCardBg), shape)
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onClick()
+                },
+                onLongClick = {
+                    haptics.play(HapticCue.LONG_PRESS)
+                    onLongClick()
+                },
             ),
     ) {
         Box(

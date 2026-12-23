@@ -7,12 +7,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.MediaItem
 import androidx.navigation.NavController
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint
+import com.reosha.player.module.catalog.CatalogItem
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.db.entities.Album
 import com.reosha.player.db.entities.Artist
@@ -67,14 +67,14 @@ internal class TvActions(
     val openPlayer: () -> Unit,
     val switchProfile: () -> Unit,
 ) {
-    fun open(item: YTItem) {
+    fun open(item: CatalogItem) {
         when (item) {
             is SongItem -> player()?.playQueue(YouTubeQueue(WatchEndpoint(videoId = item.id), item.toMediaMetadata()))
             is AlbumItem -> navController.navigate("album/${item.browseId}")
-            // speed dial wraps local playlists into playlist items so both kinds sit in one row
+            // speed dial wraps local playlists into playlist items so both kinds sit in one row; local playlist ids are the LP-prefixed ids from the database, not the localized author label
             is PlaylistItem -> when {
                 item.id == "liked" -> navController.navigate("${TvRoutes.Songs}/liked")
-                item.author?.name == "Local Playlist" -> navController.navigate("local_playlist/${item.id}")
+                item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
                 else -> navController.navigate("online_playlist/${item.id}")
             }
             is ArtistItem -> navController.navigate("artist/${item.id}")

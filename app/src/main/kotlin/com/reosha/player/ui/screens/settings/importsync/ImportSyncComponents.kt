@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
@@ -47,10 +46,11 @@ import com.reosha.player.importer.LinkSource
 import com.reosha.player.importer.ParsedImport
 import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.component.DefaultDialog
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.rememberPreference
 import com.reosha.player.viewmodels.ImportSyncViewModel
 import com.reosha.player.viewmodels.PendingImport
-import com.music.innertube.utils.parseCookieString
+import com.reosha.player.module.catalog.hasYouTubeAuthCookie
 
 const val ImportSyncRoute = "import_sync"
 const val ImportProvidersRoute = "import_providers"
@@ -61,7 +61,9 @@ const val YouTubeSyncRoute = "youtube_sync"
 @Composable
 fun rememberYouTubeSignedIn(): Boolean {
     val cookie by rememberPreference(InnerTubeCookieKey, "")
-    return remember(cookie) { runCatching { "SAPISID" in parseCookieString(cookie) }.getOrDefault(false) }
+    return remember(cookie) {
+        runCatching { hasYouTubeAuthCookie(cookie) }.getOrDefault(false)
+    }
 }
 
 /** same surface as a grouped settings card, for content that isn't a list of rows */

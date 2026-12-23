@@ -37,8 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -67,7 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.reosha.player.LocalPlayerConnection
 import com.reosha.player.R
-import com.reosha.player.profiles.ReoshaProfile
+import com.reosha.player.profiles.MochyProfile
 import com.reosha.player.profiles.ProfileActions
 import com.reosha.player.profiles.Profiles
 import com.reosha.player.ui.component.PopupSheetHandle
@@ -79,6 +77,8 @@ import com.reosha.player.ui.screens.profile.showEditProfileSheet
 import com.reosha.player.ui.screens.recap.Emphasized
 import com.reosha.player.ui.screens.setup.onboarding.Onb
 import com.reosha.player.ui.screens.setup.onboarding.OnbError
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.TransferStep
 import com.reosha.player.viewmodels.TransferViewModel
 import kotlinx.coroutines.launch
@@ -86,12 +86,7 @@ import java.time.LocalDate
 
 private enum class AfterUnlock { Switch, Edit }
 
-/**
- * The profile sheet: everyone on this phone, edit/delete/export pills under each, and "Create new
- * profile". Every secondary action (Edit, Create, Delete, Passcode unlock) pushes a new frame onto
- * the same [popup] stack so the profile sheet smoothly recedes behind it instead of being replaced
- * or killed, and comes right back forward when dismissed.
- */
+// the profile sheet, everyone on this phone with edit, delete and export pills under each and create new profile, every secondary action pushes a new frame onto the same popup stack so the profile sheet recedes behind it insted of being replaced or killed and comes right back forward when dismissed
 @Composable
 internal fun ProfilesSheetContent(
     controller: ProfileSheetController,
@@ -104,15 +99,15 @@ internal fun ProfilesSheetContent(
     val activeId by Profiles.activeId.collectAsState()
     var busy by remember { mutableStateOf<String?>(null) }
 
-    fun switchTo(profile: ReoshaProfile) {
+    fun switchTo(profile: MochyProfile) {
         busy = profile.id
         controller.handle?.setLocked(true)
         scope.launch { ProfileActions.switchTo(context, profile.id, player) }
     }
 
-    fun openEdit(profile: ReoshaProfile) {
+    fun openEdit(profile: MochyProfile) {
         val open = profile.id == activeId
-        val photo = if (open) controller.look?.photo else profile.avatarPath?.let { "file://$it" }
+        val photo = if (open) controller.look?.photo else profile.avatarPath?.let { if (it.contains("://")) it else "file://$it" }
         popup.showEditProfileSheet(
             currentName = profile.name,
             currentPhoto = photo,
@@ -120,12 +115,12 @@ internal fun ProfilesSheetContent(
         )
     }
 
-    fun after(profile: ReoshaProfile, then: AfterUnlock) = when (then) {
+    fun after(profile: MochyProfile, then: AfterUnlock) = when (then) {
         AfterUnlock.Switch -> switchTo(profile)
         AfterUnlock.Edit -> openEdit(profile)
     }
 
-    fun openUnlock(profile: ReoshaProfile, then: AfterUnlock) {
+    fun openUnlock(profile: MochyProfile, then: AfterUnlock) {
         var sheet: PopupSheetHandle? = null
         sheet = popup.showWithHandle(fullBleed = true, surface = Onb.Page) {
             UnlockSheetContent(
@@ -140,11 +135,11 @@ internal fun ProfilesSheetContent(
     }
 
     // the open profile was already unlocked to get here, anyone else asks for their passcode first
-    fun guarded(profile: ReoshaProfile, then: AfterUnlock) {
+    fun guarded(profile: MochyProfile, then: AfterUnlock) {
         if (profile.id != activeId && profile.hasPasscode) openUnlock(profile, then) else after(profile, then)
     }
 
-    fun openDelete(profile: ReoshaProfile) {
+    fun openDelete(profile: MochyProfile) {
         var sheet: PopupSheetHandle? = null
         sheet = popup.showWithHandle(fullBleed = true, surface = Onb.Page) {
             val currentProfiles by Profiles.profiles.collectAsState()
@@ -261,9 +256,9 @@ internal fun ProfilesSheetContent(
 }
 
 @Composable
-private fun UnlockSheetContent(
+internal fun UnlockSheetContent(
     profileId: String,
-    onUnlocked: (ReoshaProfile) -> Unit,
+    onUnlocked: (MochyProfile) -> Unit,
     onCancel: () -> Unit,
 ) {
     val profiles by Profiles.profiles.collectAsState()
@@ -314,7 +309,7 @@ private fun UnlockSheetContent(
 
 /** the row the id card turns into: picture, name and card number, with the card's side strip on the right */
 @Composable
-internal fun ProfileRowFace(profile: ReoshaProfile, modifier: Modifier = Modifier, photo: Any? = null, busy: Boolean = false) {
+internal fun ProfileRowFace(profile: MochyProfile, modifier: Modifier = Modifier, photo: Any? = null, busy: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -362,7 +357,7 @@ internal fun ProfileRowFace(profile: ReoshaProfile, modifier: Modifier = Modifie
 
 @Composable
 private fun ProfileRow(
-    profile: ReoshaProfile,
+    profile: MochyProfile,
     photo: Any? = null,
     busy: Boolean,
     onClick: (() -> Unit)?,
@@ -421,7 +416,7 @@ private fun IconPill(@DrawableRes icon: Int, label: String, tint: Color = Color.
 
 // saves the open profile into one zip, the same export as Settings > Storage
 @Composable
-private fun ExportPill(profile: ReoshaProfile, enabled: Boolean) {
+private fun ExportPill(profile: MochyProfile, enabled: Boolean) {
     val transfer: TransferViewModel = hiltViewModel()
     val step by transfer.export.collectAsState()
     val doneText = stringResource(R.string.profiles_exported)
@@ -450,7 +445,7 @@ private fun ExportPill(profile: ReoshaProfile, enabled: Boolean) {
     } else {
         IconPill(R.drawable.ios_share, stringResource(R.string.profiles_export_cd), enabled = enabled) {
             val name = profile.name.ifBlank { "profile" }.replace(Regex("[^A-Za-z0-9_-]+"), "-").trim('-').lowercase().ifBlank { "profile" }
-            picker.launch("reosha-$name-${LocalDate.now()}.zip")
+            picker.launch("mochy-$name-${LocalDate.now()}.zip")
         }
     }
 }

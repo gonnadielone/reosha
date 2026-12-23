@@ -54,9 +54,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
-import com.music.innertube.pages.SearchSummary
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.SearchSummary
 import com.reosha.player.R
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.db.entities.SearchHistory
@@ -100,7 +100,7 @@ internal class TvSearchViewModel @Inject constructor(
         _searching.value = true
         viewModelScope.launch(Dispatchers.IO) {
             database.query { insert(SearchHistory(query = text)) }
-            _results.value = YouTube.searchSummary(text).getOrNull()?.summaries.orEmpty()
+            _results.value = CatalogBackend.searchSummary(text).getOrNull()?.summaries.orEmpty()
             _searching.value = false
         }
     }

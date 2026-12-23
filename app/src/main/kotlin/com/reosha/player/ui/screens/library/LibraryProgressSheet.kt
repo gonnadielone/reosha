@@ -1,8 +1,4 @@
-// LibraryProgressSheet.kt
-//
-// The progress sheet: the whole batch's bar, every song with its ring, and a button at the bottom:
-// "Cancel all downloads" for downloads, "Create playlist" for local imports to keep them together. Opened from the Library's progress card, and right after a local
-// import starts.
+// the progress sheet, the whole batch's bar, every song with its ring and a button at the bottom, cancel all downloads for downloads and create playlist for local imports to keep them together, opened from the library's progress card and right after a local import starts
 
 package com.reosha.player.ui.screens.library
 
@@ -153,7 +149,7 @@ private fun TransferRow(item: TransferItem) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val subtitle = if (item.state == TransferState.Failed) stringResource(R.string.lib_transfer_failed) else item.subtitle
+            val subtitle = if (item.state == TransferState.Failed) item.error ?: stringResource(R.string.lib_transfer_failed) else item.subtitle
             if (subtitle != null) {
                 Text(
                     text = subtitle,
@@ -169,10 +165,19 @@ private fun TransferRow(item: TransferItem) {
     }
 }
 
-/** Stops the downloads still going. Greyed out once nothing is left to stop. */
+/** Retry only failed songs once automatic recovery has finished. */
 @Composable
 private fun CancelDownloadsButton(batchFlow: StateFlow<TransferBatch>, onCancel: () -> Unit) {
     val batch by batchFlow.collectAsState()
+    if (!batch.isRunning && batch.items.any { it.state == TransferState.Failed }) {
+        val util = com.reosha.player.LocalDownloadUtil.current
+        SheetPillButton(
+            text = stringResource(R.string.retry),
+            enabled = !com.reosha.player.utils.OfflineMode.isOn,
+            onClick = { util.retryFailures(batch) },
+        )
+        return
+    }
     SheetPillButton(
         text = stringResource(R.string.lib_transfer_cancel_all),
         enabled = batch.isRunning,
@@ -180,10 +185,7 @@ private fun CancelDownloadsButton(batchFlow: StateFlow<TransferBatch>, onCancel:
     )
 }
 
-/**
- * Saves what came in as a playlist, through the app's own create sheet (pushed over this one).
- * Waits for the batch to finish, so the playlist gets every song and not the first few.
- */
+// saves what came in as a playlist through the app's own create sheet pushed over this one, and waits for the batch to finish so the playlist gets every song and not the first few
 @Composable
 private fun CreatePlaylistButton(
     batchFlow: StateFlow<TransferBatch>,

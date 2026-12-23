@@ -1,9 +1,4 @@
-// UserProfilePage.kt
-//
-// The profile page from the mock: the photo, the name in big type with the card number on its
-// baseline, "Edit profile", then listening totals, what you've been playing, your playlists and the
-// artists you play most. It opens out of the ID card on the Reosha page (see ProfileMorph.kt), so
-// the photo, name and number stay hidden until the flying copies have landed on them.
+// the profile page from the mock, the photo, the name in big type with the card number on its baseline, edit profile, then listening totals, what you've been playing, your playlists and the artists you play most, it opens out of the id card on the mochy page so the photo, name and number stay hidden untill the flying copies have landed on them
 
 package com.reosha.player.ui.screens.profile
 
@@ -29,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -85,7 +78,9 @@ import com.reosha.player.ui.menu.ArtistMenu
 import com.reosha.player.ui.menu.SongMenu
 import com.reosha.player.ui.screens.settings.figureSp
 import com.reosha.player.ui.screens.setup.onboarding.idCardName
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.stableSystemBars
 import com.reosha.player.viewmodels.ListenTotal
 import com.reosha.player.viewmodels.UserProfileViewModel
@@ -93,8 +88,7 @@ import com.reosha.player.viewmodels.UserProfileViewModel
 internal val ProfilePhotoSize = 98.dp
 internal val ProfilePhotoGrey = Color(0xFF4F4F4F)
 
-// both match the ID card's name and number (weight, tracking), so the copies flying between them
-// are the same text at both ends, only bigger or smaller
+// both match the id card's name and number in weight and tracking so the copies flying between them are the same text at both ends only bigger or smaller
 private val ProfileNameStyleCache = com.reosha.player.ui.theme.headingTextStyle(
     TextStyle(fontWeight = FontWeight.Bold, fontSize = 60.sp, lineHeight = 1.1.em, letterSpacing = (-0.05).em, color = Color.White),
 )
@@ -108,7 +102,8 @@ internal val ProfileTagStyle = TextStyle(
     color = Color(0xFFB5B5B5),
 )
 
-internal fun profileTag(cardNumber: String) = "PROFILE USR#$cardNumber"
+@Composable
+internal fun profileTag(cardNumber: String) = stringResource(R.string.profile_tag, cardNumber)
 
 private val NameTagGap = 10.dp
 private val PillGrey = Color(0xFF2E2E2E)
@@ -216,11 +211,6 @@ internal fun UserProfilePage(
         // room to scroll the last row clear of the mini player and the nav bar
         Spacer(Modifier.height(180.dp))
     }
-}
-
-/** Hidden until the flying copy of this part has landed on it. */
-private fun Modifier.landedOnly(state: ProfileMorphState): Modifier = graphicsLayer {
-    alpha = if (state.isOpen) 1f else 0f
 }
 
 /** The name with the card number on its baseline beside it, or tucked under it when there isn't room. */

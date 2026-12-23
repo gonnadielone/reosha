@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +47,7 @@ import coil3.compose.AsyncImage
 import com.reosha.player.R
 import com.reosha.player.constants.FloatingLyricsKey
 import com.reosha.player.floating.rememberFloatingLyricsSwitch
+import com.reosha.player.modules.browser.ModuleFeed
 import com.reosha.player.modules.security.SafeAppSettings
 import com.reosha.player.modules.security.SafeModuleRoutes
 import com.reosha.player.modules.skin.MediaListLayout
@@ -70,8 +68,10 @@ import com.reosha.player.ui.screens.settings.LocalizedSettingsTitles
 import com.reosha.player.ui.screens.settings.SettingsCategoriesCatalog
 import com.reosha.player.ui.screens.settings.SettingsCategoryDef
 import com.reosha.player.ui.screens.settings.findSettingsCategory
-import com.reosha.player.ui.screens.settings.searchSettings
+import com.reosha.player.ui.screens.settings.rememberSettingsSearch
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.rememberPreference
 import kotlin.math.roundToInt
 
@@ -115,14 +115,13 @@ internal fun SettingsBlockSurface(
     }
 }
 
-/** live search across all of Reosha's settings */
+/** live search across all of Mochy's settings */
 @Composable
 internal fun PageSettingsSearchBlock(block: PageBlock.SettingsSearch, page: PageContext, glass: GlassState?) {
-    val context = LocalContext.current
     val sheets = LocalZoomOutOverlayState.current
     val devices = rememberDevicesLink()
     var query by remember { mutableStateOf("") }
-    val results = remember(query, context) { searchSettings(context, query).take(20) }
+    val results = rememberSettingsSearch(query).take(20)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsBlockSurface(
@@ -135,7 +134,7 @@ internal fun PageSettingsSearchBlock(block: PageBlock.SettingsSearch, page: Page
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
-                Icon(painterResource(R.drawable.search_filled), null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.search_outline), null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) {
@@ -216,16 +215,17 @@ internal fun PageSettingsSearchBlock(block: PageBlock.SettingsSearch, page: Page
     }
 }
 
-/** Reosha's settings categories in List, Grid or Row; always guarantees Modules stays reachable */
+/** Mochy's settings categories in List, Grid or Row; always guarantees Modules stays reachable */
 @Composable
 internal fun PageSettingsCategoriesBlock(block: PageBlock.SettingsCategories, page: PageContext, glass: GlassState?) {
     val sheets = LocalZoomOutOverlayState.current
     val devices = rememberDevicesLink()
     val defs = remember(block.categories) {
         val base = if (block.categories.isEmpty()) {
-            SettingsCategoriesCatalog
+            SettingsCategoriesCatalog.filter { it.id != "module_store" || ModuleFeed.FeedUrl.isNotBlank() }
         } else {
             block.categories.mapNotNull(::findSettingsCategory).distinctBy { it.id }
+                .filter { it.id != "module_store" || ModuleFeed.FeedUrl.isNotBlank() }
         }
         // modules MUST always remain reachable so a broken look module can always be disabled
         val modules = SettingsCategoriesCatalog.first { it.id == "modules" }
@@ -345,7 +345,7 @@ internal fun PageSettingsCategoriesBlock(block: PageBlock.SettingsCategories, pa
     }
 }
 
-/** renders one safe Reosha preference or an entire safe category interactively */
+/** renders one safe Mochy preference or an entire safe category interactively */
 @Composable
 internal fun PageAppSettingBlock(block: PageBlock.AppSetting, glass: GlassState?) {
     val specs = remember(block.settingKey, block.category) {
@@ -369,16 +369,18 @@ internal fun PageAppSettingBlock(block: PageBlock.AppSetting, glass: GlassState?
 
 @Composable
 private fun SafeToggleRow(spec: SafeAppSettings.Toggle, corner: Dp, glass: GlassState?, glassRadius: Float?) {
+    val title = safeSettingTitleRes(spec.id)?.let { stringResource(it) } ?: spec.title
+    val description = safeSettingDescriptionRes(spec.id)?.let { stringResource(it) } ?: spec.description
     if (spec.key == FloatingLyricsKey) {
         val (floating, onFloating) = rememberFloatingLyricsSwitch()
-        ToggleRowChrome(spec.title, spec.description, floating, onFloating, corner, glass, glassRadius)
+        ToggleRowChrome(title, description, floating, onFloating, corner, glass, glassRadius)
         return
     }
     var raw by rememberPreference(spec.key, spec.default)
     val shown = if (spec.inverted) !raw else raw
     ToggleRowChrome(
-        title = spec.title,
-        description = spec.description,
+        title = title,
+        description = description,
         checked = shown,
         onCheckedChange = { next -> raw = if (spec.inverted) !next else next },
         corner = corner,
@@ -423,6 +425,8 @@ private fun ToggleRowChrome(
 
 @Composable
 private fun SafeSliderRow(spec: SafeAppSettings.Slider, corner: Dp, glass: GlassState?, glassRadius: Float?) {
+    val title = safeSettingTitleRes(spec.id)?.let { stringResource(it) } ?: spec.title
+    val description = safeSettingDescriptionRes(spec.id)?.let { stringResource(it) } ?: spec.description
     var value by rememberPreference(spec.key, spec.default)
     val accent = MaterialTheme.colorScheme.primary
     val formatted = if ((spec.step ?: 1f) >= 1f) "${value.roundToInt()}${spec.unit}" else "${"%.1f".format(value)}${spec.unit}"
@@ -434,12 +438,12 @@ private fun SafeSliderRow(spec: SafeAppSettings.Slider, corner: Dp, glass: Glass
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(spec.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White, modifier = Modifier.weight(1f))
+                Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White, modifier = Modifier.weight(1f))
                 Text(formatted, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = accent)
             }
-            if (spec.description.isNotBlank()) {
+            if (description.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(spec.description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
+                Text(description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
             }
             Spacer(Modifier.height(4.dp))
             Slider(
@@ -457,6 +461,8 @@ private fun SafeSliderRow(spec: SafeAppSettings.Slider, corner: Dp, glass: Glass
 
 @Composable
 private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: GlassState?, glassRadius: Float?) {
+    val title = safeSettingTitleRes(spec.id)?.let { stringResource(it) } ?: spec.title
+    val description = safeSettingDescriptionRes(spec.id)?.let { stringResource(it) } ?: spec.description
     var value by rememberPreference(spec.key, spec.default)
     val accent = MaterialTheme.colorScheme.primary
     SettingsBlockSurface(
@@ -466,10 +472,10 @@ private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: Glass
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(spec.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
-            if (spec.description.isNotBlank()) {
+            Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
+            if (description.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(spec.description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
+                Text(description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
             }
             Spacer(Modifier.height(10.dp))
             Row(
@@ -478,6 +484,7 @@ private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: Glass
             ) {
                 spec.options.forEach { (key, label) ->
                     val lit = value.equals(key, ignoreCase = true)
+                    val shownLabel = safeSettingOptionRes(spec.id, key)?.let { stringResource(it) } ?: label
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
@@ -486,7 +493,7 @@ private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: Glass
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Text(
-                            label,
+                            shownLabel,
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,

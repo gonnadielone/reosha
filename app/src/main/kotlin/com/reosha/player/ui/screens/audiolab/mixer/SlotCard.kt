@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,11 +61,13 @@ import com.reosha.player.ui.screens.audiolab.LabSegmented
 import com.reosha.player.ui.screens.audiolab.LabSelect
 import com.reosha.player.ui.screens.audiolab.LabTextAction
 import com.reosha.player.ui.screens.audiolab.animatedDim
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-/** an engine-written label in the phone's language when reosha has it, a module's or script's own text as it came otherwise */
+/** an engine-written label in the phone's language when mochy has it, a module's or script's own text as it came otherwise */
 @Composable
 fun fxText(english: String): String = MixerLabels.of(english)?.let { stringResource(it) } ?: english
 

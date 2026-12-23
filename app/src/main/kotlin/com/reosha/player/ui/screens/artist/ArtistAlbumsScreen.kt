@@ -24,11 +24,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.reosha.player.LocalPlayerAwareWindowInsets
 import com.reosha.player.LocalPlayerConnection
+import com.reosha.player.R
 import com.reosha.player.db.entities.Album
 import com.reosha.player.ui.component.LocalMenuState
 import com.reosha.player.ui.component.containerTransformSource
@@ -108,8 +111,8 @@ fun ArtistAlbumsScreen(
     ) {
         item(key = "header", contentType = "header") {
             ArtistSubpageHeader(
-                title = if (name.isNotBlank()) "$name albums" else "Albums",
-                subtitle = "${albums.size} in your library",
+                title = if (name.isNotBlank()) stringResource(R.string.sweep_ui1_artist_albums_title, name) else stringResource(R.string.artist_albums),
+                subtitle = stringResource(R.string.account_import_in_library_count, albums.size),
                 isGrid = isGrid,
                 onGridChange = { isGrid = it },
             )
@@ -143,7 +146,10 @@ fun ArtistAlbumsScreen(
                 PlaylistTrackRow(
                     thumbnailUrl = album.album.thumbnailUrl,
                     title = album.album.title,
-                    subtitle = listOfNotNull(album.album.year?.toString(), "${album.album.songCount} songs").joinToString(" • "),
+                    subtitle = listOfNotNull(
+                        album.album.year?.toString(),
+                        pluralStringResource(R.plurals.lib_song_count, album.album.songCount, album.album.songCount),
+                    ).joinToString(" • "),
                     isActive = active,
                     isPlaying = active && isPlaying,
                     coverModifier = Modifier.containerTransformSource(

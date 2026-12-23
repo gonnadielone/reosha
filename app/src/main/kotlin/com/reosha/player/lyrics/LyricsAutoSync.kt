@@ -2,9 +2,11 @@
 
 package com.reosha.player.lyrics
 
+import android.content.Context
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import com.reosha.player.R
 import com.reosha.player.playback.audio.StreamPcmDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,17 +21,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
-/**
- * Lyrics auto offset: listens to the song, finds where it's being sung, and moves the lyrics so
- * each line lands on its singing (see [VocalActivityAnalyzer] and [LyricsAligner]). Only for
- * lyrics timed by line or by word; plain text has no timing to move.
- *
- * It runs here, in the music service, rather than in the sheet that asked: the service's data
- * source is the one that can read any song (streamed, cached, downloaded or on the phone), and a
- * sync that's under way still finishes and saves when the sheet is closed.
- */
+// lyrics auto offset listens to the song, finds where it's being sung and moves the lyrics so each line lands on its singing, only for lyrics timed by line or word, it runs in the music service because that data source can read any song and a sync under way still finishes and saves when the sheet is closed
 @UnstableApi
 class LyricsAutoSync(
+    private val context: Context,
     private val dataSourceFactory: () -> DataSource.Factory,
     private val saveOffset: (songId: String, offsetMs: Int) -> Unit,
     /** Told about a finished sync nobody was watching, so it can say so another way. */
@@ -44,10 +39,7 @@ class LyricsAutoSync(
         /** Lining the lyrics up with what was heard. */
         data class Matching(override val songId: String) : State
 
-        /**
-         * Saved. [sure] is false for a best guess worth checking by ear. [driftMs] is how far the
-         * timing wanders over the song when it does, which one offset can't fully fix.
-         */
+        // saved, sure is false for a best guess worth checking by ear, and drift is how far the timing wanders over the song when it does which one offset can't fully fix
         data class Synced(
             override val songId: String,
             val offsetMs: Int,
@@ -81,10 +73,7 @@ class LyricsAutoSync(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, VocalActivity>?) = size > 3
     }
 
-    /**
-     * Syncs [lines] for [songId], reading the song from [uri] under [cacheKey]. [durationMs] only
-     * drives the progress shown; [previousOffsetMs] is kept for Undo.
-     */
+    // syncs the lines for a song reading it from the uri under the cache key, the duration only drives the progress shown and the previous offset is kept for undo
     fun start(
         songId: String,
         uri: Uri,
@@ -98,12 +87,12 @@ class LyricsAutoSync(
         job = scope.launch {
             val result = try {
                 withTimeoutOrNull(TimeoutMs) { sync(songId, uri, cacheKey, durationMs, lines, previousOffsetMs) }
-                    ?: State.Failed(songId, "Listening took too long. Check your connection and try again.")
+                    ?: State.Failed(songId, context.getString(R.string.s3_lyrics_auto_listen_timeout))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("LyricsAutoSync", "Auto offset for $songId failed", e)
-                State.Failed(songId, "Couldn't listen to this song. Check your connection and try again.")
+                State.Failed(songId, context.getString(R.string.s3_lyrics_auto_listen_failed))
             }
             _state.value = result
             if (_state.subscriptionCount.value == 0) onUnwatchedResult(result)
@@ -119,13 +108,13 @@ class LyricsAutoSync(
         previousOffsetMs: Int,
     ): State {
         val vocals = synchronized(heard) { heard[cacheKey] } ?: listen(songId, uri, cacheKey, durationMs)
-            ?: return State.Failed(songId, "Too little of the song came through to hear the singing.")
+            ?: return State.Failed(songId, context.getString(R.string.s3_lyrics_auto_too_little))
         synchronized(heard) { heard[cacheKey] = vocals }
 
         _state.value = State.Matching(songId)
         val alignment = LyricsAligner.align(lines, vocals, MaxOffsetMs)
         if (alignment == null || alignment.confidence < MinConfidence) {
-            return State.Failed(songId, "Couldn't match the singing to these lyrics. They may be for another version, or you can set it by hand.")
+            return State.Failed(songId, context.getString(R.string.s3_lyrics_auto_no_match))
         }
         android.util.Log.i(
             "LyricsAutoSync",

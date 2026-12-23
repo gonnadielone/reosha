@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +25,7 @@ import com.reosha.player.R
 import com.reosha.player.playback.audio.pass.PassBlocker
 import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.screens.update.SheetPrimaryButton
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
 
 // asked right when passthrough goes on while something still changes the sound, so nobody has to find the card further down to learn why nothing happened

@@ -27,8 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +55,8 @@ import com.reosha.player.playback.ProviderSwitchState
 import com.reosha.player.ui.player.menu.LocalMenuSheetClose
 import com.reosha.player.ui.player.menu.MenuRowSurface
 import com.reosha.player.ui.player.menu.MenuSheetSurface
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.rememberPreference
 import kotlinx.coroutines.delay
 import com.reosha.player.ui.component.RemoteFocus
@@ -96,7 +97,8 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+            // scrolls once there are more providers than fit; the sheet wraps its content so it never grew past the screen to scroll itself
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).navigationBarsPadding(),
         ) {
             InfoColumn(modifier = Modifier.widthIn(max = 600.dp)) {
                 InfoSheetTitle(stringResource(R.string.pc_force_title))
@@ -108,6 +110,11 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 SwitchStatus(state, nameOf = modules::nameOf)
+                if (state is ProviderSwitchState.Working) {
+                    androidx.compose.material3.TextButton(onClick = service.providerSwitch::cancel) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
                 providers.forEach { id ->
                     val module = modules.module(id)
                     val choice = module?.choices?.firstOrNull { it.id.contains("quality", ignoreCase = true) }
@@ -116,7 +123,7 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
                         providerId = id,
                         name = modules.nameOf(id),
                         isCurrent = id == currentProviderId,
-                        busy = state is ProviderSwitchState.Working,
+                        busy = (state as? ProviderSwitchState.Working)?.providerId == id,
                         options = when {
                             choice != null -> choice.options
                             id == SourceModules.YouTubeId -> YouTubeQualities.map { StreamOption(it.name, stringResource(qualityLabelRes(it)), "") }

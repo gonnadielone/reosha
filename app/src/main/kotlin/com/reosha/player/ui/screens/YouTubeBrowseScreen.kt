@@ -24,10 +24,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.LocalPlayerAwareWindowInsets
 import com.reosha.player.LocalPlayerConnection
 import com.reosha.player.R
@@ -155,6 +155,7 @@ fun YouTubeBrowseScreen(
         }
     }
 
+    if (!com.reosha.player.ui.theme.LookTheme.hideTopBar) {
     TopAppBar(
         title = { Text(browseResult?.title.orEmpty()) },
         navigationIcon = {
@@ -169,4 +170,5 @@ fun YouTubeBrowseScreen(
             }
         }
     )
+    }
 }

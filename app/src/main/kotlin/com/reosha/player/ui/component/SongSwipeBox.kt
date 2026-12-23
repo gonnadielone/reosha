@@ -21,7 +21,7 @@ import com.reosha.player.constants.SwipeRightActionKey
 import com.reosha.player.extensions.metadata
 import com.reosha.player.ui.menu.AddToPlaylistDialog
 import com.reosha.player.utils.rememberEnumPreference
-import com.music.innertube.YouTube
+import com.reosha.player.backend.CatalogBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 

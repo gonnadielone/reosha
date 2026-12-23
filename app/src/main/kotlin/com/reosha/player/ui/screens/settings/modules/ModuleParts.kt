@@ -20,19 +20,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,13 +38,17 @@ import coil3.compose.SubcomposeAsyncImage
 import com.reosha.player.R
 import com.reosha.player.module.AccountState
 import com.reosha.player.module.ModuleFeature
-import com.reosha.player.module.applemusic.AppleMusicModule
+import com.reosha.player.module.NO_ACCOUNT_LABEL
+import com.reosha.player.module.ServiceIds
 import com.reosha.player.module.monochrome.MonochromeModule
 import com.reosha.player.modules.ModuleEntry
 import com.reosha.player.modules.ModuleOrigin
+import com.reosha.player.modules.browser.ModuleFeed
 import com.reosha.player.modules.security.ModuleUrlGuard
 import com.reosha.player.ui.screens.audiolab.LabColors
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import java.io.File
 
 /** the darker card a module's row and the empty slots sit on, the mock's #131313 */
@@ -62,7 +60,9 @@ internal val StatusOff = Color(0xFF5C5C63)
 internal val StatusTrouble = Color(0xFFFFB340)
 
 private fun logoFor(id: String): Int? = when (id) {
-    AppleMusicModule.Id -> R.drawable.provider_apple_music
+    ServiceIds.APPLE_MUSIC -> R.drawable.provider_apple_music
+    ServiceIds.SPOTIFY -> R.drawable.provider_spotify
+    ServiceIds.NAVIDROME -> R.drawable.provider_navidrome
     MonochromeModule.Id -> R.drawable.provider_monochrome
     else -> null
 }
@@ -79,9 +79,12 @@ internal fun artModel(art: String?): Any? {
     return raw.takeIf(ModuleUrlGuard::isSafeRemoteUrl)
 }
 
+/** a store picture as coil reads it: the feed's host is blocked for modules, so its own pictures are let through here and only here */
+internal fun storeArtModel(art: String?): Any? = art?.trim()?.takeIf(ModuleFeed::isOwnPicture) ?: artModel(art)
+
 /** the module's own icon, a built-in logo, or its first letter on a colour of its own when it has neither */
 @Composable
-internal fun ModuleLogo(id: String, name: String, size: Int = 46, art: String? = null, corner: Float = 0.26f) {
+internal fun ModuleLogo(id: String, name: String, size: Int = 46, art: String? = null, corner: Float = 0.26f, fromStore: Boolean = false) {
     val logo = logoFor(id)
     Box(
         modifier = Modifier
@@ -92,14 +95,14 @@ internal fun ModuleLogo(id: String, name: String, size: Int = 46, art: String? =
     ) {
         when {
             art != null -> SubcomposeAsyncImage(
-                model = artModel(art),
+                model = if (fromStore) storeArtModel(art) else artModel(art),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size.dp),
                 // a picture that won't load still leaves the module recognisable
                 error = { LetterMark(name, size) },
             )
-            logo != null -> Image(painterResource(logo), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp))
+            logo != null -> Image(com.reosha.player.ui.component.rememberLogoPainter(logo), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp))
             else -> LetterMark(name, size)
         }
     }
@@ -144,6 +147,10 @@ internal fun featureIcon(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Look -> R.drawable.palette
     ModuleFeature.Metadata -> R.drawable.info
     ModuleFeature.AudioProcessor -> R.drawable.graphic_eq
+    ModuleFeature.Catalog -> R.drawable.search_outline
+    ModuleFeature.Cover -> R.drawable.image
+    ModuleFeature.Canvas -> R.drawable.slow_motion_video
+    ModuleFeature.Integration -> R.drawable.integration
 }
 
 internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
@@ -152,12 +159,35 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Look -> R.string.module_adds_look
     ModuleFeature.Metadata -> R.string.module_adds_metadata
     ModuleFeature.AudioProcessor -> R.string.module_adds_audio
+    ModuleFeature.Catalog -> R.string.module_adds_catalog
+    ModuleFeature.Cover -> R.string.module_adds_cover
+    ModuleFeature.Canvas -> R.string.module_adds_canvas
+    ModuleFeature.Integration -> R.string.module_adds_integration
 }
 
-/** "Songs · Lyrics", what a module adds in a few words */
+// built once, this runs for every module row on each recomposition
+private val ServersReachable = Regex("""^(\d+) of (\d+) servers reachable$""")
+
+/** module labels come from module code as English text; translate the account part at the app display layer */
 @Composable
-internal fun featureSummary(adds: Set<ModuleFeature>): String =
-    ModuleFeature.entries.filter { it in adds }.map { stringResource(featureLabel(it)) }.joinToString(" · ")
+private fun localizedAccountLabel(label: String): String {
+    val noAccount = stringResource(R.string.final_no_account_needed)
+    val serverReachable = stringResource(R.string.final_server_reachable)
+    val serverCountFormat = stringResource(R.string.final_servers_reachable_count)
+    if (label == NO_ACCOUNT_LABEL) return noAccount
+    val prefix = "$NO_ACCOUNT_LABEL · "
+    if (!label.startsWith(prefix)) return label
+    val tail = label.removePrefix(prefix)
+    if (tail == "server reachable") return "$noAccount · $serverReachable"
+    val count = ServersReachable.matchEntire(tail)
+    if (count != null) {
+        val reachable = count.groupValues[1].toIntOrNull()
+        val total = count.groupValues[2].toIntOrNull()
+        if (reachable == null || total == null) return label
+        return "$noAccount · ${String.format(serverCountFormat, reachable, total)}"
+    }
+    return "$noAccount · $tail"
+}
 
 /** on or off, and the account it's on, in one short line */
 @Composable
@@ -165,7 +195,10 @@ internal fun moduleStatus(entry: ModuleEntry): String = when (val account = entr
     AccountState.SignedOut -> stringResource(R.string.module_status_signed_out)
     // a module with no account can't be signed in again, its reason is only that the server didn't answer
     is AccountState.Expired -> if (entry.module.signIn == null) account.reason else stringResource(R.string.module_status_expired, account.reason)
-    is AccountState.SignedIn -> stringResource(if (entry.enabled) R.string.module_status_on else R.string.module_status_off, account.label)
+    is AccountState.SignedIn -> stringResource(
+        if (entry.enabled) R.string.module_status_on else R.string.module_status_off,
+        if (entry.module.signIn == null) localizedAccountLabel(account.label) else account.label,
+    )
 }
 
 /** the dot beside a module's name: green while it's working for you */
@@ -177,27 +210,39 @@ internal fun statusColor(entry: ModuleEntry): Color = when {
 
 /** where it came from and its version */
 @Composable
-internal fun moduleOrigin(entry: ModuleEntry): String = stringResource(
-    when (entry.origin) {
-        ModuleOrigin.BuiltIn -> R.string.module_origin_built_in
-        is ModuleOrigin.App -> R.string.module_origin_app
-        is ModuleOrigin.Web -> R.string.module_origin_web
-        is ModuleOrigin.File, is ModuleOrigin.Code -> R.string.module_origin_file
-    },
-    entry.module.info.version,
-)
+internal fun moduleOrigin(entry: ModuleEntry): String = when (val origin = entry.origin) {
+    is ModuleOrigin.Pack -> "${origin.packName} · v${entry.module.info.version}"
+    else -> stringResource(
+        when (origin) {
+            ModuleOrigin.BuiltIn -> R.string.module_origin_built_in
+            is ModuleOrigin.App -> R.string.module_origin_app
+            is ModuleOrigin.Web -> R.string.module_origin_web
+            is ModuleOrigin.File, is ModuleOrigin.Code -> R.string.module_origin_file
+            is ModuleOrigin.Pack -> R.string.module_origin_file
+        },
+        entry.module.info.version,
+    )
+}
 
-/** a module only changes how reosha looks (or adds pages and menu rows), it brings nothing to play or read */
+/** a module only changes how mochy looks (or adds pages and menu rows), it brings nothing to play or read */
 internal val ModuleEntry.isLookOnly: Boolean
-    get() = adds(ModuleFeature.Look) && !adds(ModuleFeature.AudioSource) && !adds(ModuleFeature.Lyrics) && !adds(ModuleFeature.Metadata)
+    get() = adds(ModuleFeature.Look) &&
+        !adds(ModuleFeature.AudioSource) &&
+        !adds(ModuleFeature.Lyrics) &&
+        !adds(ModuleFeature.Metadata) &&
+        !adds(ModuleFeature.Catalog) &&
+        !adds(ModuleFeature.Cover) &&
+        !adds(ModuleFeature.Canvas) &&
+        !adds(ModuleFeature.Integration)
 
 /** a module that only brings effects for the mixer */
 internal val ModuleEntry.isEffectsOnly: Boolean
     get() = adds(ModuleFeature.AudioProcessor) && module.adds.all { it == ModuleFeature.AudioProcessor }
 
-/** a module added from a link or a zip, the only kind that can be removed */
+/** a module added from a link, zip, or .mochypck pack, the only kinds that can be removed; a preinstalled pack is only switched off */
 internal val ModuleEntry.removable: Boolean
-    get() = origin is ModuleOrigin.Web || origin is ModuleOrigin.File || origin is ModuleOrigin.Code
+    get() = origin is ModuleOrigin.Web || origin is ModuleOrigin.File || origin is ModuleOrigin.Code ||
+        (origin is ModuleOrigin.Pack && !origin.preinstalled)
 
 @Composable
 internal fun StatusDot(color: Color, size: Dp = 10.dp, modifier: Modifier = Modifier) {
@@ -241,61 +286,41 @@ private fun DonePill(onClick: () -> Unit) {
     )
 }
 
-/** an empty slot drawn in dashes with a square plus in it: there's room for a module here */
+/** a clean matte add card with a plus tile and no outline: there's room for a module here */
 @Composable
 internal fun DashedSlot(text: String, onClick: () -> Unit, compact: Boolean = false) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(ModuleRowColor)
-            .drawBehind {
-                val inset = 1.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.32f),
-                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
-                    cornerRadius = CornerRadius(23.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 10.dp.toPx()))),
-                )
-            }
+            .background(Color(0xFF1A1A1D))
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = if (compact) 16.dp else 22.dp),
+            .padding(horizontal = 20.dp, vertical = if (compact) 14.dp else 22.dp),
     ) {
         if (compact) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PlusSquare(size = 40.dp)
+                PlusSquare(size = 38.dp)
                 Spacer(Modifier.width(14.dp))
-                Text(text, fontFamily = InterFontFamily, fontSize = 16.sp, color = Color.White.copy(alpha = 0.85f))
+                Text(text, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White.copy(alpha = 0.88f))
             }
         } else {
-            Text(text, fontFamily = InterFontFamily, fontSize = 19.sp, letterSpacing = (-0.3).sp, color = Color.White.copy(alpha = 0.88f))
+            Text(text, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 18.sp, letterSpacing = (-0.3).sp, color = Color.White.copy(alpha = 0.88f))
             Spacer(Modifier.height(14.dp))
-            PlusSquare(size = 52.dp)
+            PlusSquare(size = 48.dp)
         }
     }
 }
 
-// the mock's outlined square with a thin plus
+// a soft filled rounded tile with a clean plus, no border
 @Composable
 private fun PlusSquare(size: Dp) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.2f))
-            .drawBehind {
-                val stroke = 1.2.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.75f),
-                    topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                    size = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke),
-                    cornerRadius = CornerRadius(this.size.minDimension * 0.2f),
-                    style = Stroke(stroke),
-                )
-                val arm = this.size.minDimension * 0.32f
-                val c = center
-                drawLine(Color.White, c.copy(x = c.x - arm), c.copy(x = c.x + arm), stroke)
-                drawLine(Color.White, c.copy(y = c.y - arm), c.copy(y = c.y + arm), stroke)
-            },
-    )
+            .clip(RoundedCornerShape(size * 0.28f))
+            .background(Color(0xFF28282D)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.add), null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(size * 0.46f))
+    }
 }

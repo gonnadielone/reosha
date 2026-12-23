@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -33,6 +31,8 @@ import com.reosha.player.ui.component.PopupSheetHandle
 import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.component.SheetLabel
 import com.reosha.player.ui.component.SheetOptionRow
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.stableSystemBars
 import com.reosha.player.ui.component.sheetHandleRoom
 

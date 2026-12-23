@@ -1,4 +1,4 @@
-// the page blocks that show something live: the cover and songs of what the page took over, buttons that play them or go back to reosha's page, and the module's player with its sub-styles for an editor page
+// the page blocks that show something live: the cover and songs of what the page took over, buttons that play them or go back to mochy's page, and the module's player with its sub-styles for an editor page
 
 package com.reosha.player.ui.screens.settings.modules
 
@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +56,9 @@ import com.reosha.player.ui.player.styles.AlternatePlayerStyle
 import com.reosha.player.ui.player.styles.LocalModuleStyle
 import com.reosha.player.ui.player.styles.StyleActions
 import com.reosha.player.ui.screens.audiolab.LabColors
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.makeTimeString
 import com.reosha.player.utils.rememberEnumPreference
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,7 +148,7 @@ private fun SongRow(index: Int, song: MediaMetadata, block: PageBlock.Songs, act
     }
 }
 
-/** play, shuffle, reosha's own page, or the module's player; a button with nothing to do here isn't shown */
+/** play, shuffle, mochy's own page, or the module's player; a button with nothing to do here isn't shown */
 @Composable
 private fun PageControlButton(block: PageBlock.Control, page: PageContext) {
     val connection = LocalPlayerConnection.current

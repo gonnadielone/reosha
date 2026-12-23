@@ -1,8 +1,4 @@
-// LibraryRecentlyAddedScreen.kt
-//
-// Songs only - every library song, or with a shelf the Local or Cached tab's - newest first, under
-// the same headings History uses (today, yesterday, this week, last week, then month by month), and
-// each row says when it came in. albums, artists and playlists carry no comparable timestamp.
+// songs only, every library song or with a shelf the local or cached tab's, newest first under the same headings history uses and each row says when it came in, since albums, artists and playlists carry no comparable timestamp
 
 package com.reosha.player.ui.screens.library
 
@@ -138,7 +134,7 @@ fun LibraryRecentlyAddedScreen(
     val menuState = LocalMenuState.current
     val resources = LocalContext.current.resources
     val title = stringResource(R.string.library_recently_added)
-    val queueTitle = shelf?.label ?: title
+    val queueTitle = shelf?.let { stringResource(it.labelRes) } ?: title
     val nowPlaying = playerConnection.mediaMetadata.collectAsState()
     val isPlaying = playerConnection.isEffectivelyPlaying.collectAsState()
     val currentQueue by playerConnection.queueTitle.collectAsState()

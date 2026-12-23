@@ -2,15 +2,16 @@
 
 package com.reosha.player.ui.mixit
 
+import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.reosha.player.R
 import com.reosha.player.constants.CrossmixMode
 import com.reosha.player.mixit.MixItFallbackMode
 import kotlin.math.roundToInt
 
-/**
- * Studio palette & lightweight formatting helpers for Mix It.
- * Warm DJ amber-gold accents over deep obsidian surfaces, matching Reosha's dark glass aesthetic.
- */
+// studio palette and lightweight formatting helpers for mix it, warm dj amber gold accents over deep obsidian surfaces matching mochy's dark glass look
 internal object MixItColors {
     val SheetSurface = Color(0xFF101013)
     val DeckBackground = Color(0xFF15151A)
@@ -47,28 +48,30 @@ internal fun formatMixClock(ms: Long): String {
     return "%d:%02d".format(minutes, seconds)
 }
 
+@Composable
 internal fun formatMixDuration(durationMs: Long, beatMs: Double?): String {
     val sec = durationMs / 1_000.0
     val secLabel = if (kotlin.math.abs(sec - sec.roundToInt()) < 0.12) "${sec.roundToInt()}s" else "%.1fs".format(sec)
     if (beatMs != null && beatMs in 250.0..1_200.0) {
         val beats = (durationMs / beatMs).roundToInt().coerceAtLeast(1)
-        return "$beats beats · $secLabel"
+        return stringResource(R.string.mixit_duration_beats_seconds, beats, secLabel)
     }
     return secLabel
 }
 
 internal fun fallbackDisplayLabel(
+    context: Context,
     fallback: MixItFallbackMode,
     appMode: CrossmixMode,
     manualCrossfadeSeconds: Int,
 ): String = when (fallback) {
-    MixItFallbackMode.CROSSMIX -> "CrossMix"
-    MixItFallbackMode.AUTO_CROSSFADE -> "Auto Crossfade"
-    MixItFallbackMode.OFF -> "No transition"
+    MixItFallbackMode.CROSSMIX -> context.getString(R.string.transition_crossmix)
+    MixItFallbackMode.AUTO_CROSSFADE -> context.getString(R.string.transition_auto)
+    MixItFallbackMode.OFF -> context.getString(R.string.mixit_no_transition)
     MixItFallbackMode.APP_DEFAULT -> when (appMode) {
-        CrossmixMode.CROSSMIX -> "CrossMix"
-        CrossmixMode.AUTO_CROSSFADE -> "Auto Crossfade"
-        CrossmixMode.MANUAL_CROSSFADE -> "Crossfade · ${manualCrossfadeSeconds}s"
-        CrossmixMode.OFF -> "No transition"
+        CrossmixMode.CROSSMIX -> context.getString(R.string.transition_crossmix)
+        CrossmixMode.AUTO_CROSSFADE -> context.getString(R.string.transition_auto)
+        CrossmixMode.MANUAL_CROSSFADE -> context.getString(R.string.mixit_crossfade_seconds, manualCrossfadeSeconds)
+        CrossmixMode.OFF -> context.getString(R.string.mixit_no_transition)
     }
 }

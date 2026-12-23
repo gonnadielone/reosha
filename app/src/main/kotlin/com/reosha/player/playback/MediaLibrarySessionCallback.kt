@@ -29,11 +29,11 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
-import com.music.innertube.YouTube
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.filterExplicit
-import com.music.innertube.models.filterVideoSongs
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.filterExplicit
+import com.reosha.player.module.catalog.filterVideoSongs
 import com.reosha.player.R
 import com.reosha.player.car.CarLyricsSource
 import com.reosha.player.constants.HideExplicitKey
@@ -88,8 +88,7 @@ constructor(
     var toggleStartRadio: () -> Unit = {}
     var toggleLibrary: () -> Unit = {}
 
-    // vivo's music card while it's connected (OriginCard.kt). it connects as a browser and again as a controller, and media3 lets
-    // an idle controller go after a few minutes, so the link stays up until the last of them has gone
+    // vivo's music card while it's connected, it connects as a browser and again as a controller and media3 lets an idle controller go after a few minutes, so the link stays up untill the last of them has gone
     private var originCard: OriginCardLink? = null
     private val originCardConnections = mutableSetOf<MediaSession.ControllerInfo>()
 
@@ -272,7 +271,7 @@ constructor(
                         val likedSongCount = database.likedSongsCount().first()
                         val downloadedSongCount = downloadUtil.downloads.value.size
                         val youtubePlaylists = try {
-                            YouTube.home().getOrNull()?.sections
+                            CatalogBackend.home().getOrNull()?.sections
                                 ?.flatMap { it.items }
                                 ?.filterIsInstance<PlaylistItem>()
                                 ?.take(10)
@@ -345,7 +344,7 @@ constructor(
                             parentId.startsWith("${MusicService.YOUTUBE_PLAYLIST}/") -> {
                                 val playlistId = parentId.removePrefix("${MusicService.YOUTUBE_PLAYLIST}/")
                                 try {
-                                    val songs = YouTube.playlist(playlistId).getOrNull()?.songs
+                                    val songs = CatalogBackend.playlist(playlistId).getOrNull()?.songs
                                         ?.take(100)
                                         ?.filterExplicit(context.dataStore.get(HideExplicitKey, false))
                                         ?.filterVideoSongs(context.dataStore.get(HideVideoSongsKey, false))
@@ -435,7 +434,7 @@ constructor(
                 }
 
                 try {
-                    val onlineResults = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG)
+                    val onlineResults = CatalogBackend.search(query, com.reosha.player.module.catalog.SearchFilter.FILTER_SONG)
                         .getOrNull()
                         ?.items
                         ?.filterIsInstance<SongItem>()
@@ -569,7 +568,7 @@ constructor(
                     val playlistId = path.getOrNull(1) ?: return@future defaultResult
 
                     val songs = try {
-                        YouTube.playlist(playlistId).getOrNull()?.songs?.map {
+                        CatalogBackend.playlist(playlistId).getOrNull()?.songs?.map {
                             it.toMediaItem()
                         } ?: emptyList()
                     } catch (e: Exception) {
@@ -626,7 +625,7 @@ constructor(
                     searchResults.addAll(allLocalSongs)
 
                     try {
-                        val onlineResults = YouTube.search(searchQuery, YouTube.SearchFilter.FILTER_SONG)
+                        val onlineResults = CatalogBackend.search(searchQuery, com.reosha.player.module.catalog.SearchFilter.FILTER_SONG)
                             .getOrNull()
                             ?.items
                             ?.filterIsInstance<SongItem>()
@@ -675,8 +674,7 @@ constructor(
         }
     }
 
-    // a song tapped in the card's queue plays where it already is in the queue instead of a new queue being built round it, and
-    // the card's "nothing here" entry does nothing; both answer cancelled so media3 leaves the player be. null for anything else
+    // a song tapped in the card's queue plays where it already is in the queue instead of a new queue being built round it, and the card's nothing here entry does nothing, both answer cancelled so media3 leaves the player be, null for anything else
     private fun playFromOriginCard(session: MediaSession, mediaId: String): ListenableFuture<MediaItemsWithStartPosition>? {
         val player = session.player
         if (mediaId != OriginCard.EmptyId) {
@@ -696,7 +694,7 @@ constructor(
             .sortedBy { downloads[it.id]?.updateTimeMs ?: 0L }
     }
 
-    // "hey google, play … on reosha" from the car or the phone: the service starts the queue itself, so the answer is cancelled and media3 leaves the player be
+    // "hey google, play … on mochy" from the car or the phone: the service starts the queue itself, so the answer is cancelled and media3 leaves the player be
     private fun playVoice(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
@@ -910,7 +908,7 @@ constructor(
 
     private suspend fun youtubePlaylistMediaItem(playlistId: String): MediaItem =
         try {
-            YouTube.playlist(playlistId).getOrNull()?.playlist?.toBrowsableMediaItem()
+            CatalogBackend.playlist(playlistId).getOrNull()?.playlist?.toBrowsableMediaItem()
         } catch (e: Exception) {
             reportException(e)
             null
@@ -928,7 +926,7 @@ constructor(
         songId: String,
     ): MediaItem? =
         try {
-            YouTube.playlist(playlistId).getOrNull()?.songs
+            CatalogBackend.playlist(playlistId).getOrNull()?.songs
                 ?.firstOrNull { it.id == songId }
                 ?.toMediaItem("${MusicService.YOUTUBE_PLAYLIST}/$playlistId")
         } catch (e: Exception) {
@@ -1037,7 +1035,7 @@ constructor(
                     .setTitle(song.title)
                     .setSubtitle(artists.joinToString { it.name })
                     .setArtist(artists.joinToString { it.name })
-                    // a local cover goes out through the cover provider: the car can't open a file inside reosha's own folder
+                    // a local cover goes out through the cover provider: the car can't open a file inside mochy's own folder
                     .setArtworkUri(LocalArtwork.shareableUri(song.thumbnailUrl))
                     .setIsPlayable(isPlayable)
                     .setIsBrowsable(isBrowsable)

@@ -2,6 +2,8 @@
 
 package com.reosha.player.api
 
+import com.reosha.player.App
+import com.reosha.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -36,17 +38,18 @@ object OpenRouterService {
         model: String,
         mode: String,
         maxRetries: Int = 3,
-        sourceLanguage: String? = null
+        sourceLanguage: String? = null,
+        extraInstructions: String = "",
     ): Result<List<String>> = withContext(Dispatchers.IO) {
         var currentAttempt = 0
 
         if (text.isBlank()) {
-            return@withContext Result.failure(Exception("Input text is empty"))
+            return@withContext Result.failure(Exception(App.string(R.string.s3_translate_input_empty)))
         }
 
         val resolvedUrl = baseUrl.trim().ifBlank { "https://openrouter.ai/api/v1/chat/completions" }.toHttpUrlOrNull()
-        if (resolvedUrl == null || !resolvedUrl.isHttps) {
-            return@withContext Result.failure(Exception("Custom API URL must use HTTPS"))
+        if (resolvedUrl == null || !TranslationProviders.allowsUrl(resolvedUrl)) {
+            return@withContext Result.failure(Exception(App.string(R.string.s3_translate_https_required)))
         }
 
         val lines = text.lines()
@@ -131,7 +134,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     })
                     put(JSONObject().apply {
                         put("role", "user")
-                        put("content", userPrompt)
+                        put("content", if (extraInstructions.isBlank()) userPrompt else "$userPrompt\n\nExtra wishes from the listener (follow them, but keep the JSON array and line count rules):\n${extraInstructions.trim()}")
                     })
                 }
 
@@ -152,8 +155,8 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                         }
                     }
                     .addHeader("Content-Type", "application/json")
-                    .addHeader("HTTP-Referer", "https://github.com/realidkroo/Reosha-Music")
-                    .addHeader("X-Title", "reosha")
+                    .addHeader("HTTP-Referer", "https://github.com/realidkroo/Mochy-Music")
+                    .addHeader("X-Title", "mochy")
                     .post(jsonBody.toString().toRequestBody(JSON))
                     .build()
 
@@ -174,7 +177,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     } catch (e: Exception) {
                         "HTTP ${response.code}: ${response.message}"
                     }
-                    return@withContext Result.failure(Exception("Translation failed: $errorMsg"))
+                    return@withContext Result.failure(Exception(App.string(R.string.s3_translate_failed_reason, errorMsg)))
                 }
 
                 if (responseBody == null) {
@@ -248,6 +251,6 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
             currentAttempt++
             kotlinx.coroutines.delay(1000L * currentAttempt)
         }
-        return@withContext Result.failure(Exception("Max retries exceeded"))
+        return@withContext Result.failure(Exception(App.string(R.string.s3_translate_max_retries)))
     }
 }

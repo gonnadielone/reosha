@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -86,7 +84,9 @@ import com.reosha.player.ui.screens.audiolab.LabSectionLabel
 import com.reosha.player.ui.screens.audiolab.LabSlider
 import com.reosha.player.ui.screens.audiolab.LabTextAction
 import com.reosha.player.ui.screens.audiolab.LabToggleRow
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.AudioLabViewModel
 import com.reosha.player.viewmodels.AutoEqIndex
 import kotlinx.coroutines.launch
@@ -243,7 +243,6 @@ private fun SelectedHeadphone(
         Spacer(Modifier.height(8.dp))
         LabToggleRow(
             title = stringResource(R.string.eqx_apply_correction),
-            subtitle = stringResource(R.string.eqx_apply_correction_desc),
             checked = enabled,
             onCheckedChange = viewModel::setCorrectionEnabled,
         )

@@ -15,14 +15,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -46,9 +46,14 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import com.reosha.player.R
+import com.reosha.player.core.updater.DiscordUrl
 import com.reosha.player.core.updater.InstagramUrl
 import com.reosha.player.core.updater.ThreadsUrl
+import com.reosha.player.ui.component.LocalZoomOutOverlayState
 import com.reosha.player.ui.component.pressBounce
+import com.reosha.player.ui.screens.donate.showDonateSheet
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.SoftBlurTransformation
 import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.rememberResourcePainter
@@ -59,6 +64,8 @@ internal data class DevPerson(
     val name: String,
     val bio: String,
     @DrawableRes val avatar: Int,
+    /** the main dev takes donations, the donate section only shows for them */
+    val takesDonations: Boolean = false,
     val socials: List<DevSocial> = emptyList(),
 )
 
@@ -67,8 +74,10 @@ internal val DevPeople = listOf(
         name = "idkroo",
         bio = "ui ux guy here uhh idk what to write here, pls star the repo",
         avatar = R.drawable.frame_51_3,
+        takesDonations = true,
         socials = listOf(
             DevSocial("Instagram", InstagramUrl),
+            DevSocial("Discord", DiscordUrl),
             DevSocial("Threads", ThreadsUrl),
         ).filter { it.url.isNotBlank() },
     ),
@@ -132,13 +141,21 @@ internal fun DevProfilePage(
                 Rule()
             }
 
-            if (person.socials.isNotEmpty()) {
+            if (person.takesDonations || person.socials.isNotEmpty()) {
                 Column(Modifier.rise(2).padding(top = 22.dp)) {
-                    val context = LocalContext.current
-                    SectionTitle("Socials")
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        person.socials.forEach { social ->
-                            DevLinkRow(social.label) { context.openDevUrl(social.url) }
+                    if (person.takesDonations) {
+                        val popup = LocalZoomOutOverlayState.current
+                        SectionTitle(stringResource(R.string.donate))
+                        DevLinkRow(stringResource(R.string.s3_dev_donate_me)) { popup.showDonateSheet() }
+                        Spacer(Modifier.height(14.dp))
+                    }
+                    if (person.socials.isNotEmpty()) {
+                        val context = LocalContext.current
+                        SectionTitle(stringResource(R.string.socials_title))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            person.socials.forEach { social ->
+                                DevLinkRow(social.label) { context.openDevUrl(social.url) }
+                            }
                         }
                     }
                     Rule(Modifier.padding(top = 22.dp))

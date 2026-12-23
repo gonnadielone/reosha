@@ -5,12 +5,12 @@ package com.reosha.player.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.filterYoutubeShorts
-import com.music.innertube.utils.completed
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.filterYoutubeShorts
+import com.reosha.player.backend.completed
 import com.reosha.player.constants.HideYoutubeShortsKey
 import com.reosha.player.ui.utils.resize
 import com.reosha.player.utils.dataStore
@@ -41,7 +41,7 @@ class AccountViewModel @Inject constructor(
 
     private suspend fun loadPlaylists() {
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
-        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+        CatalogBackend.library("FEmusic_liked_playlists").completed().onSuccess {
             playlists.value = it.items.filterIsInstance<PlaylistItem>()
                 .filterNot { it.id == "SE" }
                 .filterYoutubeShorts(hideYoutubeShorts)
@@ -53,12 +53,12 @@ class AccountViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             loadPlaylists()
-            YouTube.library("FEmusic_liked_albums").completed().onSuccess {
+            CatalogBackend.library("FEmusic_liked_albums").completed().onSuccess {
                 albums.value = it.items.filterIsInstance<AlbumItem>()
             }.onFailure {
                 reportException(it)
             }
-            YouTube.library("FEmusic_library_corpus_artists").completed().onSuccess {
+            CatalogBackend.library("FEmusic_library_corpus_artists").completed().onSuccess {
                 artists.value = it.items.filterIsInstance<ArtistItem>().map { artist ->
                     artist.copy(
                         thumbnail = artist.thumbnail?.resize(1200, 1200)

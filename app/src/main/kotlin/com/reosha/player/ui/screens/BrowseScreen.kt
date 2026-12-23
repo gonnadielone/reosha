@@ -23,9 +23,9 @@ package com.reosha.player.ui.screens
  import androidx.compose.ui.unit.dp
  import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
  import androidx.navigation.NavController
- import com.music.innertube.models.AlbumItem
- import com.music.innertube.models.ArtistItem
- import com.music.innertube.models.PlaylistItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
  import com.reosha.player.LocalPlayerAwareWindowInsets
  import com.reosha.player.LocalPlayerConnection
  import com.reosha.player.R
@@ -54,7 +54,6 @@ package com.reosha.player.ui.screens
 ) {
      val menuState = LocalMenuState.current
      val playerConnection = LocalPlayerConnection.current ?: return
-     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
      val title by viewModel.title.collectAsState()
      val items by viewModel.items.collectAsState()
@@ -138,6 +137,7 @@ package com.reosha.player.ui.screens
          }
      }
 
+     if (!com.reosha.player.ui.theme.LookTheme.hideTopBar) {
      TopAppBar(
          title = { Text(title ?: "") },
          navigationIcon = {
@@ -152,4 +152,5 @@ package com.reosha.player.ui.screens
              }
          }
      )
+     }
  }

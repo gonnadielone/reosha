@@ -1,10 +1,8 @@
-// LibraryEntityListScreen.kt
-//
-// The generic A-Z list behind Songs, Artists, Playlists and each import source's songs. One
-// implementation for all of them: the only real differences are the subtitle and what a tap does.
+// the generic a to z lsit behind songs, artists, playlists and each import source's songs, one implementation for all of them since the only real differences are the subtitle and what a tap does
 
 package com.reosha.player.ui.screens.library
 
+import com.reosha.player.ui.component.playlistDrop
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,8 +68,7 @@ fun <T> LibraryEntityListScreen(
     val nowPlaying by metadataFlow.collectAsState()
     val isPlaying by (playerConnection?.isEffectivelyPlaying ?: remember { MutableStateFlow(false) }).collectAsState()
 
-    // Sectioned here rather than trusting the caller: an index rail against an unsorted list is
-    // meaningless, and every caller wants it in index order anyway.
+    // sectioned here rather than trusting the caller since an index rail against an unsorted list is meaningless and every caller wants it in index order anyway
     val sections = remember(items, query.text) {
         val q = query.text.trim()
         val visible = if (q.isBlank()) {
@@ -142,6 +139,7 @@ fun <T> LibraryEntityListScreen(
                     is IndexedRow.Entry -> rowWrapper(row.item) {
                         val active = playingIdOf != null && nowPlaying?.id == playingIdOf(row.item)
                         LibraryListRow(
+                            modifier = Modifier.playlistDrop(row.item as? com.reosha.player.db.entities.Playlist),
                             title = nameOf(row.item),
                             subtitle = subtitleOf(row.item),
                             thumbnailUrl = thumbnailOf(row.item),

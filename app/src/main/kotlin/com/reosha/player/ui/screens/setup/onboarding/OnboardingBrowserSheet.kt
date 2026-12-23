@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +48,8 @@ import com.reosha.player.R
 import com.reosha.player.importer.account.AccountService
 import com.reosha.player.ui.component.SheetGrabber
 import com.reosha.player.ui.component.rememberSheetGrabberBend
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.launch
 
 /** one spring for the sheet and the page behind it so the two never drift apart */

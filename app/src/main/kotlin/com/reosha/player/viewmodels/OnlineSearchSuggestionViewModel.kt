@@ -5,27 +5,41 @@ package com.reosha.player.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
-import com.music.innertube.models.filterExplicit
-import com.music.innertube.models.filterVideoSongs
-import com.music.innertube.utils.YouTubeUrlParser
+import com.reosha.player.R
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.CatalogItem
+import com.reosha.player.module.catalog.SearchFilter
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint
+import com.reosha.player.module.catalog.filterExplicit
+import com.reosha.player.module.catalog.filterVideoSongs
+import com.reosha.player.module.catalog.MediaUrlParser
 import com.reosha.player.constants.HideExplicitKey
 import com.reosha.player.constants.HideVideoSongsKey
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.db.entities.SearchHistory
+import com.reosha.player.importer.ImportMatches
+import com.reosha.player.importer.ImportSource
+import com.reosha.player.importer.TrackMatcher
+import com.reosha.player.module.ServiceIds
 import com.reosha.player.utils.dataStore
 import com.reosha.player.utils.get
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,94 +51,175 @@ constructor(
     database: MusicDatabase,
 ) : ViewModel() {
     val query = MutableStateFlow("")
-    private val _viewState = MutableStateFlow(SearchSuggestionViewState())
-    val viewState = _viewState.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            query
-                .flatMapLatest { query ->
-                    if (query.isEmpty()) {
-                        database.searchHistory().map { history ->
-                            SearchSuggestionViewState(
-                                history = history,
-                            )
-                        }
-                    } else if (com.reosha.player.utils.OfflineMode.isOn) {
-                        // offline: the library is all there is to search, shown where YouTube's
-                        // top results would be
-                        combine(
-                            database.searchHistory(query).map { it.take(3) },
-                            database.searchSongs(query, OfflinePreviewSize),
-                            database.searchAlbums(query, OfflinePreviewSize),
-                            database.searchArtists(query, OfflinePreviewSize),
-                            database.searchPlaylists(query, OfflinePreviewSize),
-                        ) { history, songs, albums, artists, playlists ->
-                            SearchSuggestionViewState(
-                                history = history,
-                                items = com.reosha.player.ui.screens.library.searchLibrary(
-                                    query, songs, artists, albums, playlists,
-                                ),
-                            )
-                        }
-                    } else {
-                        val parsedUrl = YouTubeUrlParser.parse(query)
-                        val parsedItem = if (parsedUrl != null) fetchParsedUrlItem(parsedUrl) else null
-
-                        val result = if (parsedUrl != null) null else YouTube.searchSuggestions(query).getOrNull()
+    // cancel history and network work when the last search panel closes
+    val viewState = query
+        .flatMapLatest { query ->
+            val matches = if (query.isEmpty()) channelFlow {
+                // show history right away and give home a chance to finish before asking for its feed again
+                if (UserRecommendationsCache.songs.value.isEmpty() &&
+                    !com.reosha.player.utils.OfflineMode.isOn &&
+                    CatalogBackend.isAvailable.value
+                ) {
+                    launch(Dispatchers.IO) {
+                        delay(250)
+                        if (UserRecommendationsCache.songs.value.isNotEmpty() || com.reosha.player.utils.OfflineMode.isOn) return@launch
                         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-
-                        database
-                            .searchHistory(query)
-                            .map { it.take(3) }
-                            .map { history ->
-                                SearchSuggestionViewState(
-                                    history = history,
-                                    suggestions =
-                                    result
-                                        ?.queries
-                                        ?.filter { suggestionQuery ->
-                                            history.none { it.query == suggestionQuery }
-                                        }
-                                        // a suggestion repeated twice gave two rows the same key and closed the app
-                                        ?.distinct()
-                                        .orEmpty(),
-                                    items = listOfNotNull(parsedItem) +
-                                    result
-                                        ?.recommendedItems
-                                        ?.distinctBy { it.id }
-                                        ?.filter { it.id != parsedItem?.id }
-                                        ?.filterExplicit(hideExplicit)
-                                        ?.filterVideoSongs(hideVideoSongs)
-                                        .orEmpty(),
-                                    isFromLink = parsedUrl != null
-                                )
-                            }
+                        val homeSongs = CatalogBackend.home().getOrNull()?.sections
+                            ?.filterNot { it.isSpeedDial }
+                            ?.flatMap { it.items.filterIsInstance<SongItem>() }
+                            ?.distinctBy { it.id }
+                            ?.filterExplicit(hideExplicit)
+                            ?.filterVideoSongs(hideVideoSongs)
+                            ?.take(12)
+                            .orEmpty()
+                        if (homeSongs.isNotEmpty() && UserRecommendationsCache.songs.value.isEmpty()) {
+                            UserRecommendationsCache.songs.value = homeSongs
+                        }
                     }
-                }.collect {
-                    _viewState.value = it
                 }
-        }
-    }
+                combine(
+                    database.searchHistory(),
+                    UserRecommendationsCache.songs,
+                ) { history, userRecs ->
+                    SearchSuggestionViewState(
+                        history = history,
+                        recommendedSongs = userRecs.take(EmptyRecommendations),
+                        isLoading = false,
+                    )
+                }.collect { send(it) }
+            } else {
+                val activeService = if (!com.reosha.player.utils.OfflineMode.isOn) {
+                    ServiceHomeProvider.activeSearchModule()
+                } else null
 
-    private suspend fun fetchParsedUrlItem(parsedUrl: YouTubeUrlParser.ParsedUrl): YTItem? {
-        println("[LINK_PARSE_DEBUG] Fetching metadata for: $parsedUrl")
-        return try {
-            val item = when (parsedUrl) {
-                is YouTubeUrlParser.ParsedUrl.Video -> {
-                    YouTube.queue(listOf(parsedUrl.id)).getOrNull()?.firstOrNull()
-                }
+                if (activeService != null) {
+                    // Active service module (Spotify, Apple Music, etc.) directly powers live search suggestions
+                    delay(180)
+                    val searchRes = withContext(Dispatchers.IO) {
+                        runCatching { activeService.search(query, limit = 8) }.getOrNull()
+                    }
+                    val queries = buildList {
+                        searchRes?.artists?.take(3)?.forEach { add(it.name) }
+                        searchRes?.tracks?.take(4)?.forEach { add("${it.title} ${it.artist}".trim()) }
+                        searchRes?.albums?.take(2)?.forEach { add(it.name) }
+                    }.distinct().take(6)
 
-                is YouTubeUrlParser.ParsedUrl.Artist -> {
-                    YouTube.artist(parsedUrl.id).getOrNull()?.artist
+                    val importSource = when (activeService.serviceId) {
+                        ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
+                        ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
+                        ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
+                        else -> ImportSource.OTHER
+                    }
+                    val matcher = if (CatalogBackend.isAvailable.value) {
+                        TrackMatcher(ImportMatches.get(context), importSource)
+                    } else null
+                    val matchedItems = withContext(Dispatchers.IO) {
+                        try {
+                            searchRes?.tracks?.take(4)?.map { track ->
+                                ServiceHomeProvider.toPlayableSongItem(track, activeService.serviceId, matcher, context.getString(R.string.unknown))
+                            }.orEmpty().distinctBy { it.id }
+                        } finally {
+                            matcher?.flush()
+                        }
+                    }
+                    database
+                        .searchHistory(query)
+                        .map { it.take(3) }
+                        .map { history ->
+                            SearchSuggestionViewState(
+                                history = history,
+                                suggestions = queries.filter { q -> history.none { it.query.equals(q, ignoreCase = true) } },
+                                items = matchedItems,
+                                isFromLink = false,
+                            )
+                        }
+                } else if (com.reosha.player.utils.OfflineMode.isOn || !CatalogBackend.isAvailable.value || com.reosha.player.modules.graph.AppRoutes.searchSources().isEmpty()) {
+                    // local-only mode: search only the device library with zero network requests
+                    combine(
+                        database.searchHistory(query).map { it.take(3) },
+                        database.searchSongs(query, OfflinePreviewSize),
+                        database.searchAlbums(query, OfflinePreviewSize),
+                        database.searchArtists(query, OfflinePreviewSize),
+                        database.searchPlaylists(query, OfflinePreviewSize),
+                    ) { history, songs, albums, artists, playlists ->
+                        SearchSuggestionViewState(
+                            history = history,
+                            items = com.reosha.player.ui.screens.library.searchLibrary(
+                                query, songs, artists, albums, playlists,
+                            ),
+                        )
+                    }
+                } else {
+                    delay(120)
+                    val parsedUrl = MediaUrlParser.parse(query)
+                    val parsedItem = if (parsedUrl != null) fetchParsedUrlItem(parsedUrl) else null
+
+                    val result = if (parsedUrl != null) null else CatalogBackend.searchSuggestions(query).getOrNull()
+                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+
+                    val rawItems = (listOfNotNull(parsedItem) +
+                        result
+                            ?.recommendedItems
+                            ?.distinctBy { it.id }
+                            ?.filter { it.id != parsedItem?.id }
+                            .orEmpty())
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs)
+
+                    val suggestedSongs = rawItems.filterIsInstance<SongItem>()
+                    // the live suggestions often carry fewer songs than the top matches show, so a real song search fills the rest
+                    val extraSongMatches = if (parsedUrl == null && suggestedSongs.size < TopMatchCount) {
+                        withContext(Dispatchers.IO) {
+                            CatalogBackend.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items
+                                ?.filterIsInstance<SongItem>()
+                                ?.filterExplicit(hideExplicit)
+                                ?.filterVideoSongs(hideVideoSongs)
+                                ?.take(6)
+                                .orEmpty()
+                        }
+                    } else {
+                        emptyList()
+                    }
+
+                    val preview = catalogPreview(
+                        rawItems, extraSongMatches, UserRecommendationsCache.songs.value,
+                        hideExplicit, hideVideoSongs, parsedUrl != null,
+                    )
+
+                    database
+                        .searchHistory(query)
+                        .map { it.take(3) }
+                        .map { history ->
+                            preview.copy(
+                                history = history,
+                                suggestions = result
+                                    ?.queries
+                                    ?.filter { suggestionQuery ->
+                                        history.none { it.query == suggestionQuery }
+                                    }
+                                    // a suggestion repeated twice gave two rows the same key and closed the app
+                                    ?.distinct()
+                                    .orEmpty(),
+                            )
+                        }
                 }
             }
-            println("[LINK_PARSE_DEBUG] Fetch successful: ${item?.id} (${item?.javaClass?.simpleName})")
-            item
-        } catch (e: Exception) {
-            println("[LINK_PARSE_DEBUG] Fetch failed: ${e.message}")
-            e.printStackTrace()
+            matches.map { it.copy(forQuery = query) }
+        }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), SearchSuggestionViewState())
+
+    private suspend fun fetchParsedUrlItem(parsedUrl: MediaUrlParser.ParsedUrl): CatalogItem? {
+        return try {
+            when (parsedUrl) {
+                is MediaUrlParser.ParsedUrl.Track -> CatalogBackend.queue(listOf(parsedUrl.id)).getOrNull()?.firstOrNull()
+                is MediaUrlParser.ParsedUrl.Artist -> CatalogBackend.artist(parsedUrl.id).getOrNull()?.artist
+                is MediaUrlParser.ParsedUrl.Album -> CatalogBackend.album(parsedUrl.id, withSongs = false).getOrNull()?.album
+                is MediaUrlParser.ParsedUrl.Playlist -> CatalogBackend.playlist(parsedUrl.id).getOrNull()?.playlist
+            }
+        } catch (_: Exception) {
             null
         }
     }
@@ -133,9 +228,47 @@ constructor(
 data class SearchSuggestionViewState(
     val history: List<SearchHistory> = emptyList(),
     val suggestions: List<String> = emptyList(),
-    val items: List<YTItem> = emptyList(),
+    val topMatches: List<SongItem> = emptyList(),
+    val recommendedSongs: List<SongItem> = emptyList(),
+    val items: List<CatalogItem> = emptyList(),
     val isFromLink: Boolean = false,
+    val isLoading: Boolean = false,
+    val forQuery: String = "",
 )
 
 /** how many of each kind offline search shows */
 private const val OfflinePreviewSize = 8
+
+/** Build separate lists so a song appears once even when the home feed repeats it. */
+internal fun catalogPreview(
+    items: List<CatalogItem>,
+    extraSongs: List<SongItem>,
+    homeSongs: List<SongItem>,
+    hideExplicit: Boolean,
+    hideVideoSongs: Boolean,
+    fromLink: Boolean,
+): SearchSuggestionViewState {
+    val songs = (items.filterIsInstance<SongItem>() + extraSongs).distinctBy { it.id }
+    val top = songs.take(TopMatchCount)
+    val recommendations = (songs.drop(TopMatchCount) + homeSongs)
+        .distinctBy { it.id }
+        .filter { it.id != top.firstOrNull()?.id }
+        .filterExplicit(hideExplicit)
+        .filterVideoSongs(hideVideoSongs)
+        .take(TypingRecommendations)
+    val others = items.filterNot { it is SongItem }.toMutableList()
+    // A linked credit avoids an extra artist search on every keystroke.
+    if (!fromLink && others.none { it is ArtistItem }) {
+        top.firstOrNull()?.artists?.firstOrNull { !it.id.isNullOrBlank() }?.let {
+            others.add(ArtistItem(id = requireNotNull(it.id), title = it.name))
+        }
+    }
+    return SearchSuggestionViewState(
+        topMatches = top, recommendedSongs = recommendations, items = others,
+        isFromLink = fromLink, isLoading = false,
+    )
+}
+
+private const val TopMatchCount = 1
+private const val TypingRecommendations = 3
+private const val EmptyRecommendations = 5

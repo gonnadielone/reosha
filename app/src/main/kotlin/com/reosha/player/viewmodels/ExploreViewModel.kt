@@ -5,9 +5,9 @@ package com.reosha.player.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.filterExplicit
-import com.music.innertube.pages.ExplorePage
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.filterExplicit
+import com.reosha.player.module.catalog.ExplorePage
 import com.reosha.player.constants.HideExplicitKey
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.utils.dataStore
@@ -31,7 +31,7 @@ constructor(
     val explorePage = MutableStateFlow<ExplorePage?>(null)
 
     private suspend fun load() {
-        YouTube
+        CatalogBackend
             .explore()
             .onSuccess { page ->
                 val artists: MutableMap<Int, String> = mutableMapOf()

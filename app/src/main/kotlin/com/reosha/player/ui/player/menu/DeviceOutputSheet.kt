@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoMode
@@ -62,11 +60,14 @@ import com.reosha.player.constants.UsbPassthroughKey
 import com.reosha.player.playback.audio.AudioOutputs
 import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.SheetIcon
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.reosha.player.ui.component.sheetHandleRoom
+import com.reosha.player.ui.screens.devices.rememberDevicesLink
 
-/** "change playback": both volumes, then every output; picking one moves the song there, cast receivers play it themselves */
+/** "change playback": the volumes, then every output and paired device; picking one moves the song there, cast receivers and steered devices play it themselves */
 @Composable
 fun DeviceOutputSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -101,7 +102,7 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
     var tappedTarget by remember { mutableStateOf<String?>(null) }
     val (passthrough) = rememberPreference(UsbPassthroughKey, false)
     val anyChosen = devices.any { it.isChosen }
-    // larping, whatever is really playing turns into the level's dac, fed straight from reosha
+    // larping, whatever is really playing turns into the level's dac, fed straight from mochy
     val larp =
         com.reosha.player.ui.player
             .rememberLarpMode()
@@ -118,6 +119,16 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                 com.reosha.player.ui.player
                     .larpDacDetail(it)
             }.orEmpty()
+
+    // a device this phone steers plays the song now, so its volume is the one that matters and picking an output here takes the song back
+    val link = rememberDevicesLink()
+    val hostStarted by com.reosha.player.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val remote = remember(link, hostStarted) { link.remoteOrNull }
+    val steering by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val linkOutputs = rememberLinkOutputs(link)
+    val steeringId = steering?.id
+    val playingHere = steeringId == null && !isCasting
 
     // receivers are only looked for while this is open: discovery keeps the wifi radio busy
     DisposableEffect(cast) {
@@ -136,7 +147,16 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
         ) {
             SectionLabel(stringResource(R.string.ps_device_change_playback))
 
-            if (isCasting) {
+            val steeredName = steering?.name
+            val steeredVolume = steeredNow?.volume
+            if (steeredName != null && steeredVolume != null) {
+                VolumeCard(
+                    icon = R.drawable.volume_up,
+                    title = steeredName,
+                    value = steeredVolume,
+                    onValueChange = { next -> link.remote.setVolume(next) },
+                )
+            } else if (isCasting) {
                 VolumeCard(
                     icon = R.drawable.volume_up,
                     title = castingTo ?: stringResource(R.string.ps_device_cast_device),
@@ -150,11 +170,13 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                     value = deviceVolume.floatValue,
                     onValueChange = { next ->
                         deviceVolume.floatValue = next
-                        audioManager.setStreamVolume(
-                            AudioManager.STREAM_MUSIC,
-                            (next * maxVolume).toInt(),
-                            0,
-                        )
+                        runCatching {
+                            audioManager.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                (next * maxVolume).toInt(),
+                                0,
+                            )
+                        }
                     },
                 )
 
@@ -176,9 +198,10 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                     label = stringResource(R.string.ps_device_automatic),
                     detail = stringResource(R.string.ps_device_automatic_desc),
                     icon = Icons.Rounded.AutoMode,
-                    selected = !anyChosen && !isCasting,
+                    selected = !anyChosen && playingHere,
                     onClick = {
                         if (isCasting) cast?.disconnect()
+                        if (steeringId != null) link.remote.bringPlaybackHere()
                         service?.setPreferredAudioDevice(null)
                     },
                 )
@@ -188,20 +211,22 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                         label = if (larpRow) larpName else deviceLabel(device),
                         detail = if (larpRow) larpDetail else deviceDetail(device, passthrough),
                         icon = if (larpRow) AudioOutputs.Kind.USB.icon() else device.kind.icon(),
-                        selected = device.isChosen && !isCasting,
-                        playing = device.isActive && !isCasting,
+                        selected = device.isChosen && playingHere,
+                        playing = device.isActive && playingHere,
                         onClick = {
                             if (isCasting) cast?.disconnect()
+                            if (steeringId != null) link.remote.bringPlaybackHere()
                             service?.setPreferredAudioDevice(device.id)
                         },
                     )
                 }
             }
 
-            if (castTargets.isNotEmpty() || isCasting) {
+            if (castTargets.isNotEmpty() || isCasting || linkOutputs.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(22.dp))
                 SectionLabel(stringResource(R.string.ps_device_other_devices))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    linkOutputs.forEach { device -> LinkOutputRow(link, device, steered = device.id == steeringId) }
                     if (isCasting) {
                         DeviceRow(
                             label = castingTo ?: stringResource(R.string.ps_device_cast_device),
@@ -314,7 +339,7 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun VolumeCard(
+internal fun VolumeCard(
     icon: Int,
     title: String,
     value: Float,
@@ -367,7 +392,7 @@ private fun VolumeCard(
 }
 
 @Composable
-private fun DeviceRow(
+internal fun DeviceRow(
     label: String,
     detail: String?,
     icon: ImageVector,

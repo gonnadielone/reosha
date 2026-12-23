@@ -1,4 +1,4 @@
-// the terms of use right after the welcome: reosha pops up in place, the terms scroll in a card, and continue wakes up once they were read and agreed to
+// the terms of use right after the welcome: mochy pops up in place, the terms scroll in a card, and continue wakes up once they were read and agreed to
 
 package com.reosha.player.ui.screens.setup.onboarding
 
@@ -34,8 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -67,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reosha.player.R
 import com.reosha.player.ui.component.rememberResourcePainter
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -77,7 +78,7 @@ internal const val AppTermsVersion = 1
 
 private val TermsUpdatedOn: LocalDate = LocalDate.of(2026, 11, 27)
 // only the top is rounded: the card carries on off the bottom of the screen under the fade
-private val TermsShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+private val TermsShape by squarable { RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp) }
 private val MascotWidth = 124.dp
 // both mascot pictures are 480 by 459
 private const val MascotAspect = 459f / 480f
@@ -88,7 +89,7 @@ private val RiseEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 internal fun TermsPage(
-    // 0 while the wipe still covers the page, 1 once it's gone; reosha pops up as it uncovers her
+    // 0 while the wipe still covers the page, 1 once it's gone; mochy pops up as it uncovers her
     entrance: () -> Float,
     onAgree: () -> Unit,
 ) {
@@ -107,7 +108,7 @@ internal fun TermsPage(
                 .padding(horizontal = side)
                 .padding(top = Onb.TopClearance + 4.dp),
         ) {
-            PoppingMascot(R.drawable.reosha_reading, entrance)
+            PoppingMascot(R.drawable.mochy_reading, entrance)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.terms_of_use_title),
@@ -165,7 +166,7 @@ internal fun TermsPage(
     }
 }
 
-/** reosha, [picture] being one of her drawings, gliding up a little in place as she fades in, her shoulders melting into the page */
+/** mochy, [picture] being one of her drawings, gliding up a little in place as she fades in, her shoulders melting into the page */
 @Composable
 internal fun PoppingMascot(
     @DrawableRes picture: Int,

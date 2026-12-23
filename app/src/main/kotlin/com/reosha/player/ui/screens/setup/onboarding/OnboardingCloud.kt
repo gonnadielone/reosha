@@ -21,23 +21,26 @@ import com.reosha.player.R
 import com.reosha.player.backup.CloudBackupStep
 import com.reosha.player.backup.CloudKind
 import com.reosha.player.backup.CloudLogin
+import com.reosha.player.backup.GoogleDriveSignIn
 import com.reosha.player.ui.component.LocalZoomOutOverlayState
 import com.reosha.player.ui.component.PopupSheetHandle
 import com.reosha.player.ui.screens.settings.integrations.backup.RestoreBackupContent
 import com.reosha.player.ui.screens.settings.integrations.backup.WebDavSignInContent
+import com.reosha.player.ui.screens.settings.integrations.backup.rememberGoogleDriveLogin
 import com.reosha.player.viewmodels.CloudBackupViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** what the welcome back page shows about the clouds: the one being signed in to, and a line under the choices */
 internal class OnboardingCloud(
+    val driveAvailable: Boolean,
     val waiting: CloudKind?,
     val message: String?,
     val isProblem: Boolean,
     val pick: (CloudKind) -> Unit,
 )
 
-/** [onRestored] runs once a backup is unpacked, a moment before reosha restarts to swap it in */
+/** [onRestored] runs once a backup is unpacked, a moment before mochy restarts to swap it in */
 @Composable
 internal fun rememberOnboardingCloud(onRestored: () -> Unit): OnboardingCloud {
     val context = LocalContext.current
@@ -51,11 +54,21 @@ internal fun rememberOnboardingCloud(onRestored: () -> Unit): OnboardingCloud {
     // the cloud picked here and sent to the browser, so its account showing up opens its backups
     var wanted by remember { mutableStateOf<CloudKind?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    val driveAvailable = GoogleDriveSignIn.available(context)
 
     fun openRestore() {
         cloud.loadBackups()
         overlay.show { RestoreBackupContent(cloud) }
     }
+
+    val signInToDrive = rememberGoogleDriveLogin(
+        onAuthorized = { email ->
+            wanted = null
+            cloud.connectGoogleDrive(email)
+            openRestore()
+        },
+        onProblem = { problem = cloud.messageOf(it) },
+    )
 
     LaunchedEffect(account, wanted) {
         val kind = wanted ?: return@LaunchedEffect
@@ -89,6 +102,11 @@ internal fun rememberOnboardingCloud(onRestored: () -> Unit): OnboardingCloud {
 
     fun pick(kind: CloudKind) {
         problem = null
+        if (kind == CloudKind.GoogleDrive && driveAvailable) {
+            wanted = null
+            signInToDrive()
+            return
+        }
         if (!cloud.isConfigured(kind)) {
             problem = context.getString(R.string.onb_cloud_unavailable, kind.label)
             return
@@ -127,6 +145,7 @@ internal fun rememberOnboardingCloud(onRestored: () -> Unit): OnboardingCloud {
     val signingIn = (login as? CloudLogin.InBrowser)?.kind ?: (login as? CloudLogin.Finishing)?.kind
     val inBrowser = (login as? CloudLogin.InBrowser)?.kind
     return OnboardingCloud(
+        driveAvailable = driveAvailable,
         waiting = signingIn,
         message = inBrowser?.let { context.getString(R.string.onb_cloud_in_browser, it.label) } ?: problem,
         isProblem = inBrowser == null && problem != null,

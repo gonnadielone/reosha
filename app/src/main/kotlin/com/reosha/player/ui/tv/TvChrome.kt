@@ -55,11 +55,11 @@ import com.reosha.player.extensions.togglePlayPause
 import com.reosha.player.extensions.toggleRepeatMode
 import com.reosha.player.playback.PlayerConnection
 
-// the reosha mark at the top left, as on every concept page
+// the mochy mark at the top left, as on every concept page
 @Composable
 internal fun TvLogo(modifier: Modifier = Modifier) {
     Icon(
-        painter = painterResource(R.drawable.ic_reosha_symbol),
+        painter = painterResource(R.drawable.ic_mochy_mark),
         contentDescription = null,
         tint = Color.White,
         modifier = modifier.size(22.dp),
@@ -168,10 +168,10 @@ internal fun TvNowPlayingPill(
 
 // the places down the right edge; playlists live in the library
 internal enum class TvTab(val route: String, val icon: Any, val label: Int) {
-    Home(TvRoutes.Home, R.drawable.nav_reosha_outline, R.string.home),
+    Home(TvRoutes.Home, R.drawable.nav_mochy_outline, R.string.home),
     Search(TvRoutes.Search, R.raw.search, R.string.search),
     Library(TvRoutes.Library, R.raw.lib, R.string.your_library),
-    Reosha(TvRoutes.Reosha, R.drawable.nav_reosha_outline, R.string.tv_reosha),
+    Mochy(TvRoutes.Mochy, R.drawable.nav_mochy_outline, R.string.tv_mochy),
 }
 
 @Composable
@@ -227,6 +227,6 @@ internal fun tabOf(route: String?): TvTab? = when {
     route.startsWith(TvRoutes.Search) || route.startsWith(TvRoutes.Browse) -> TvTab.Search
     route.startsWith(TvRoutes.Library) || route.startsWith(TvRoutes.Songs) || route.startsWith(TvRoutes.Grid) ||
         route.startsWith("local_playlist") || route.startsWith("online_playlist") -> TvTab.Library
-    route.startsWith(TvRoutes.Reosha) || route.startsWith(TvRoutes.Phone) -> TvTab.Reosha
+    route.startsWith(TvRoutes.Mochy) || route.startsWith(TvRoutes.Phone) -> TvTab.Mochy
     else -> null
 }

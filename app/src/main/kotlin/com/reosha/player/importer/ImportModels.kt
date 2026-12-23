@@ -2,14 +2,16 @@
 
 package com.reosha.player.importer
 
-import com.music.innertube.models.SongItem
+import com.reosha.player.App
+import com.reosha.player.R
+import com.reosha.player.module.catalog.SongItem
 
 data class ImportedTrack(
     val title: String,
     val artist: String,
     val album: String?,
     val durationMs: Long? = null,
-    /** exact youtube id when the source already knows it (reosha csv, youtube links) — no search needed */
+    /** exact youtube id when the source already knows it (mochy csv, youtube links) - no search needed */
     val videoId: String? = null,
     val thumbnailUrl: String? = null,
     /** full youtube item when the source is youtube itself, so nothing is lost converting back */
@@ -18,19 +20,29 @@ data class ImportedTrack(
     val addedAtMs: Long? = null,
     /** the track's own id on its service ("spotify:track:..."), which a hand-picked version is saved under */
     val sourceId: String? = null,
+    /** international standard recording code when provided by Spotify, Apple Music, Tidal, or Deezer - improves cross-country matching */
+    val isrc: String? = null,
 )
 
 /** where imported music came from, kept on every imported song so the library can list imported from spotify and the youtube sync leaves these songs alone */
-enum class ImportSource(val key: String, val label: String) {
+enum class ImportSource(val key: String, private val defaultLabel: String) {
     SPOTIFY("spotify", "Spotify"),
     APPLE_MUSIC("apple_music", "Apple Music"),
     TIDAL("tidal", "Tidal"),
     YOUTUBE_MUSIC("youtube_music", "YouTube Music"),
     DEEZER("deezer", "Deezer"),
     SOUNDCLOUD("soundcloud", "SoundCloud"),
+    NAVIDROME("navidrome", "Navidrome"),
 
-    /** a file or a service with no name of its own (a tunemymusic csv, a reosha backup) */
+    /** a file or a service with no name of its own (a tunemymusic csv, a mochy backup) */
     OTHER("other", "other sources");
+
+    val label: String
+        get() = if (this == OTHER) {
+            runCatching { App.appContext().getString(R.string.s3_import_source_other) }.getOrDefault(defaultLabel)
+        } else {
+            defaultLabel
+        }
 
     /** the sources the library gives a category of their own */
     val isListed: Boolean get() = this != OTHER
@@ -147,3 +159,30 @@ internal fun SongItem.toImportedTrack() = ImportedTrack(
     thumbnailUrl = thumbnail,
     ytItem = this,
 )
+
+/** converts a track from a built-in ServiceIntegrationModule into an importer track */
+fun com.reosha.player.module.IntegrationTrack.toImportedTrack() = ImportedTrack(
+    title = title,
+    artist = artist,
+    album = album,
+    durationMs = durationMs,
+    thumbnailUrl = artworkUrl,
+    addedAtMs = addedAtMs ?: playedAtMs,
+    sourceId = sourceId,
+    isrc = isrc,
+)
+
+/** converts a resolved link result from a ServiceIntegrationModule into a ParsedImport */
+fun com.reosha.player.module.ResolvedLinkResult.toParsedImport(provider: ImportSource): ParsedImport {
+    val importedTracks = tracks.map { it.toImportedTrack() }
+    val author = ownerName?.let { PlaylistAuthor(name = it, avatarUrl = ownerAvatarUrl, profileUrl = ownerUrl) }
+    val origin = PlaylistOrigin(remoteId = id, remoteUrl = shareUrl, author = author)
+    return ParsedImport(
+        likedSongs = emptyList(),
+        playlists = mapOf(name to importedTracks),
+        warnings = warnings,
+        provider = provider,
+        playlistCovers = artworkUrl?.let { mapOf(name to it) }.orEmpty(),
+        playlistOrigins = mapOf(name to origin),
+    )
+}

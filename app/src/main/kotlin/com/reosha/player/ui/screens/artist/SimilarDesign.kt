@@ -1,8 +1,4 @@
-// SimilarDesign.kt
-//
-// "similar to <artist>" and Home's Artist list share one page: a blurred band from an artist's
-// photo with the title on it, START OF THE LINE, then everything grouped by kind: the artists,
-// the playlists they're on, their songs, their newest records.
+// similar to an artist and home's artist list share one page, a blurred band from an artist's photo with the title on it, then everything grouped by kind, the artists, the playlists they're on, their songs and their newest records
 
 package com.reosha.player.ui.screens.artist
 
@@ -38,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -105,6 +100,7 @@ import com.reosha.player.ui.component.detail.TrackSubtitleStyle
 import com.reosha.player.ui.component.detail.TrackTitleStyle
 import com.reosha.player.ui.component.containerTransformSource
 import com.reosha.player.ui.component.glassRoot
+import com.reosha.player.ui.component.lookCover
 import com.reosha.player.ui.component.navigateToTab
 import com.reosha.player.ui.component.rememberRevealSeenState
 import com.reosha.player.ui.component.revealOnAppear
@@ -113,19 +109,21 @@ import com.reosha.player.ui.menu.YouTubeArtistMenu
 import com.reosha.player.ui.menu.YouTubePlaylistMenu
 import com.reosha.player.ui.menu.YouTubeSongMenu
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.theme.rememberCoverThemeColor
+import com.reosha.player.ui.theme.squarable
 import com.reosha.player.ui.utils.SnapLayoutInfoProvider
 import com.reosha.player.ui.utils.SoftBlurTransformation
 import com.reosha.player.ui.utils.backToMain
 import com.reosha.player.ui.utils.resize
 import com.reosha.player.utils.rememberPreference
 import com.reosha.player.viewmodels.SimilarGroups
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint
+import com.reosha.player.module.catalog.CatalogItem
 
 private val SmallLineStyleCache = com.reosha.player.ui.theme.subheadingTextStyle(
     TextStyle(fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 28.sp, letterSpacing = PlaylistTracking),
@@ -137,12 +135,9 @@ private val BigLineStyleCache = com.reosha.player.ui.theme.headingTextStyle(
 )
 private val BigLineStyle: TextStyle get() = BigLineStyleCache.current()
 
-private val TallCardShape = RoundedCornerShape(20.dp)
+private val TallCardShape by squarable { RoundedCornerShape(20.dp) }
 
-/**
- * the page both screens are. [groups] is null while the first answer is on its way, and
- * [deepLoading] holds bones where the songs and records will land.
- */
+// the page both screens are, groups is null while the frist answer is on its way and deep loading holds bones where the songs and records will land
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SimilarPage(
@@ -193,7 +188,7 @@ internal fun SimilarPage(
     }
     val glassState = remember { GlassState() }
 
-    fun open(item: YTItem) {
+    fun open(item: CatalogItem) {
         when (item) {
             is SongItem -> if (item.id == mediaMetadata?.id) {
                 playerConnection.togglePlayPause()
@@ -206,7 +201,7 @@ internal fun SimilarPage(
         }
     }
 
-    fun showMenu(item: YTItem) {
+    fun showMenu(item: CatalogItem) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         menuState.show {
             when (item) {
@@ -397,10 +392,7 @@ internal fun SimilarPage(
     }
 }
 
-/**
- * the photo, small and heavily softened (a 64px copy blurred once, so it looks the same on every
- * Android version and costs nothing to draw), fading into the page under the two title lines
- */
+// the photo small and heavily softened, a 64px copy blurred once so it looks the same on every android version and costs nothing to draw, fading into the page under the two title lines
 @Composable
 private fun SimilarTitleBand(
     imageUrl: String?,
@@ -427,7 +419,7 @@ private fun SimilarTitleBand(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.lookCover().fillMaxSize(),
             )
         }
         Box(
@@ -538,7 +530,7 @@ private fun TallPlaylistCard(
             model = playlist.thumbnail?.resize(544, 544),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.lookCover().fillMaxSize(),
         )
         Box(
             modifier = Modifier

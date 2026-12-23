@@ -3,8 +3,12 @@
 package com.reosha.player.playback
 
 import com.reosha.player.module.SourceStream
+import com.reosha.player.module.TrackQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +34,16 @@ data class PlayingFrom(
 }
 
 /** a provider picked by hand for one song, and (once) the stream it already found */
-class ForcedRoute(val providerId: String, @Volatile var freshStream: SourceStream?)
+class ForcedRoute(
+    val providerId: String,
+    @Volatile var freshStream: SourceStream?,
+    /** explicit query when the user manually searched & picked a track on a provider */
+    val overrideQuery: TrackQuery? = null,
+    /** explicit YouTube videoId when the user manually picked a YouTube search match */
+    val forcedVideoId: String? = null,
+    @Volatile var freshYouTubeUrl: String? = null,
+    val freshYouTubeQuality: String? = null,
+)
 
 /** what "force change" in stream info is doing */
 sealed interface ProviderSwitchState {
@@ -40,24 +53,28 @@ sealed interface ProviderSwitchState {
     data class Done(val providerId: String) : ProviderSwitchState
 }
 
-/** moves the playing song to a picked provider: stop, ask up to 20 times in a minute, reload at the same spot or carry on */
-// the service's scope is read on every switch: it's replaced when the service comes back after being stopped
+/** Resolve in the background and sample playback intent only when committing a switch. */
 class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: Host) {
 
     interface Host {
         /** the song playing, null when there's nothing to move */
         fun currentMediaId(): String?
 
-        /** stops playback and says whether it was playing, so a failed switch can carry on */
-        fun holdPlayback(): Boolean
-
-        fun resumePlayback()
+        fun wantsPlayback(): Boolean
 
         /** one try at the provider; null when it didn't have the song or didn't answer */
         suspend fun resolve(providerId: String, mediaId: String): ForcedRoute?
 
+        /** one try at the provider using an explicit user-selected track query (works for local files too) */
+        suspend fun resolveWithQuery(
+            providerId: String,
+            mediaId: String,
+            query: TrackQuery,
+            videoId: String? = null,
+        ): ForcedRoute? = resolve(providerId, mediaId)
+
         /** the provider answered: remember it for the song and reload it from there */
-        fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean)
+        fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean, fromStart: Boolean = false)
     }
 
     private val _state = MutableStateFlow<ProviderSwitchState>(ProviderSwitchState.Idle)
@@ -65,38 +82,60 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
 
     private var job: Job? = null
 
-    fun force(providerId: String) {
+    fun force(providerId: String) = change(providerId, false) { host.resolve(providerId, it) }
+
+    fun forceWithQuery(
+        providerId: String,
+        query: TrackQuery,
+        videoId: String? = null,
+        fromStart: Boolean = true,
+    ) = change(providerId, fromStart) { host.resolveWithQuery(providerId, it, query, videoId) }
+
+    private fun change(providerId: String, fromStart: Boolean, resolve: suspend (String) -> ForcedRoute?) {
         val mediaId = host.currentMediaId() ?: return
         job?.cancel()
-        job = scope().launch {
-            val wasPlaying = host.holdPlayback()
-            _state.value = ProviderSwitchState.Working(providerId, 1, MaxTries)
-            val route = withTimeoutOrNull(DeadlineMs) {
-                var found: ForcedRoute? = null
-                for (attempt in 1..MaxTries) {
-                    _state.value = ProviderSwitchState.Working(providerId, attempt, MaxTries)
-                    found = runCatching { host.resolve(providerId, mediaId) }
-                        .onFailure { Timber.tag(Tag).w(it, "$providerId try $attempt failed for $mediaId") }
-                        .getOrNull()
-                    if (found != null) break
-                    // a little longer between each try, so a server that's waking up gets the chance
-                    delay((attempt * 400L).coerceAtMost(3_000L))
+        val service = scope()
+        job = service.launch {
+            for (attempt in 1..MaxTries) {
+                if (host.currentMediaId() != mediaId) break
+                _state.value = ProviderSwitchState.Working(providerId, attempt, MaxTries)
+                // Bound the wait even for modules whose network calls ignore cancellation.
+                val request = service.async {
+                    try {
+                        resolve(mediaId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(Tag).w(e, "Provider %s failed on attempt %d", providerId, attempt)
+                        null
+                    }
                 }
-                found
+                val route = try {
+                    withTimeoutOrNull(6_000L) { request.await() }
+                } catch (e: CancellationException) {
+                    ensureActive()
+                    null
+                } finally {
+                    request.cancel()
+                }
+                if (host.currentMediaId() != mediaId) break
+                ensureActive()
+                if (route != null) {
+                    host.switchTo(mediaId, route, host.wantsPlayback(), fromStart)
+                    _state.value = ProviderSwitchState.Done(providerId)
+                    return@launch
+                }
+                if (attempt < MaxTries) delay(350L)
             }
-            // the song changed under the switch: nothing to move any more
-            if (host.currentMediaId() != mediaId) {
-                _state.value = ProviderSwitchState.Idle
-                return@launch
-            }
-            if (route == null) {
-                _state.value = ProviderSwitchState.Failed(providerId)
-                if (wasPlaying) host.resumePlayback()
-                return@launch
-            }
-            host.switchTo(mediaId, route, wasPlaying)
-            _state.value = ProviderSwitchState.Done(providerId)
+            _state.value = if (host.currentMediaId() == mediaId) ProviderSwitchState.Failed(providerId)
+                else ProviderSwitchState.Idle
         }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        _state.value = ProviderSwitchState.Idle
     }
 
     /** the sheet closed: a finished or failed switch has said what it had to */
@@ -106,7 +145,7 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
 
     companion object {
         private const val Tag = "ProviderSwitch"
-        const val MaxTries = 20
-        const val DeadlineMs = 60_000L
+        const val MaxTries = 2
+        const val SearchMaxTries = MaxTries
     }
 }

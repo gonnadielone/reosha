@@ -1,4 +1,4 @@
-// a module's own sheets over the player: in reosha's sheet, or drawn entirely the module's way, any player block inside (docs/wiki, module sheets)
+// a module's own sheets over the player: in mochy's sheet, or drawn entirely the module's way, any player block inside (docs/wiki, module sheets)
 
 package com.reosha.player.ui.player.styles
 
@@ -97,27 +97,27 @@ internal fun ModuleSheetHost(actions: StyleActions, playerOpen: () -> Boolean) {
     key(request) {
         when (sheet.look) {
             SheetLook.Own -> OwnSheet(request, sheet, module, actions)
-            SheetLook.Reosha -> ReoshaSheet(request, sheet, module, actions)
+            SheetLook.Mochy -> MochySheet(request, sheet, module, actions)
         }
     }
 }
 
-// in reosha's own sheet, with its handle, its drag and the look module's sheet colours; the blocks sit where reosha's rows would
+// in mochy's own sheet, with its handle, its drag and the look module's sheet colours; the blocks sit where mochy's rows would
 @Composable
-private fun ReoshaSheet(request: ModuleSheetRequest, sheet: SkinSheet, module: ActiveModuleSheets, actions: StyleActions) {
+private fun MochySheet(request: ModuleSheetRequest, sheet: SkinSheet, module: ActiveModuleSheets, actions: StyleActions) {
     val menuState = LocalMenuState.current
     val currentActions by rememberUpdatedState(actions)
     DisposableEffect(request) {
         lateinit var shown: PopupSheetHandle
         shown = menuState.showWithHandle(onClosed = { ModuleSheets.close(request) }) {
-            ReoshaSheetBlocks(sheet, module, currentActions, close = { shown.dismiss() })
+            MochySheetBlocks(sheet, module, currentActions, close = { shown.dismiss() })
         }
         onDispose { shown.dismiss() }
     }
 }
 
 @Composable
-private fun ColumnScope.ReoshaSheetBlocks(sheet: SkinSheet, module: ActiveModuleSheets, actions: StyleActions, close: () -> Unit) {
+private fun ColumnScope.MochySheetBlocks(sheet: SkinSheet, module: ActiveModuleSheets, actions: StyleActions, close: () -> Unit) {
     val context = rememberSheetContext(sheet, module, actions, close)
     val layout = sheet.layout
     val screen = LocalConfiguration.current.screenHeightDp.dp
@@ -128,7 +128,7 @@ private fun ColumnScope.ReoshaSheetBlocks(sheet: SkinSheet, module: ActiveModule
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (fixed != null) Modifier.height(screen * fixed) else Modifier)
-                    // a sheet that fits its blocks still scrolls once they're taller than the room reosha's sheet has
+                    // a sheet that fits its blocks still scrolls once they're taller than the room mochy's sheet has
                     .then(if (fixed == null || layout.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(horizontal = layout.padding, vertical = 8.dp),
                 horizontalAlignment = layout.align.horizontal,

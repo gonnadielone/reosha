@@ -1,8 +1,4 @@
-// ArtistSubpageKit.kt
-//
-// The pages under an artist (top songs, albums, singles, videos, playlists, the artists around
-// them) are playlist pages with the artist's banner as their cover. These are the parts they share:
-// the title line with the grid / list toggles, the two-up grid, and its square and video cells.
+// the pages under an artist like top songs, albums, singles, videos, playlists and the artists around them are playlist pages with the artist's banner as their cover, these are the parts they share, the title line with the grid and list toggles, the two up grid and its square and video cells
 
 package com.reosha.player.ui.screens.artist
 
@@ -25,8 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,10 +57,13 @@ import com.reosha.player.ui.component.detail.PlaylistTitleStyle
 import com.reosha.player.ui.component.detail.TrackSubtitleStyle
 import com.reosha.player.ui.component.detail.TrackTitleStyle
 import com.reosha.player.ui.component.detail.playlistCoverHeight
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import com.reosha.player.ui.utils.resize
 import com.reosha.player.utils.ArtistPageCache
 
-private val CellShape = RoundedCornerShape(18.dp)
+private val CellShape by squarable { RoundedCornerShape(18.dp) }
 internal val SubpageGridGap = 14.dp
 
 /** the artist's name and banner still, for a page under them: this run's artist page, else the library */
@@ -80,10 +78,7 @@ internal fun rememberArtistBanner(artistId: String?): Pair<String?, String?> {
     return stored?.artist?.name to stored?.artist?.thumbnailUrl?.resize(1200, 1200)
 }
 
-/**
- * the title at the foot of the cover with the grid / list toggles at the end of its line, for the
- * pages that have no Play button: albums, singles, videos, playlists
- */
+// the title at the foot of the cover with the grid and list toggles at the end of its line, for the pages that have no play button like albums, singles, videos and playlists
 @Composable
 internal fun ArtistSubpageHeader(
     title: String,
@@ -110,9 +105,9 @@ internal fun ArtistSubpageHeader(
                 )
                 if (isGrid != null) {
                     Spacer(Modifier.width(10.dp))
-                    LayoutToggle(icon = R.drawable.grid_view, selected = isGrid, description = "Grid") { onGridChange(true) }
+                    LayoutToggle(icon = R.drawable.grid_view, selected = isGrid, description = stringResource(R.string.ui_layout_grid)) { onGridChange(true) }
                     Spacer(Modifier.width(6.dp))
-                    LayoutToggle(icon = R.drawable.list, selected = !isGrid, description = "List") { onGridChange(false) }
+                    LayoutToggle(icon = R.drawable.list, selected = !isGrid, description = stringResource(R.string.ui_layout_list)) { onGridChange(false) }
                 }
             }
             if (!subtitle.isNullOrBlank()) {

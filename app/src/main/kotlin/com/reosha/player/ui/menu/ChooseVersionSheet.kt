@@ -1,8 +1,4 @@
-// ChooseVersionSheet.kt
-//
-// "Choose different version" on an imported song: the versions a search turns up for the track it
-// was imported as, with how long each runs and where it's from, so a live or sped-up take is easy
-// to tell from the studio one. The pick is saved for that track, so later imports use it too.
+// choose different version on an imported song, the versions a search turns up for the track it was imported as with how long each runs and where it's from so a live or sped up take is easy to tell from the studio one, and the pick is saved for that track so later imports use it too
 
 package com.reosha.player.ui.menu
 
@@ -21,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,10 +43,11 @@ import com.reosha.player.ui.component.TopToaster
 import com.reosha.player.ui.player.menu.MenuRowSurface
 import com.reosha.player.ui.screens.library.LibraryGridArtwork
 import com.reosha.player.ui.screens.search.SearchColors
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.makeTimeString
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
-import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_OMV
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint.Companion.MUSIC_VIDEO_TYPE_ATV
+import com.reosha.player.module.catalog.WatchEndpoint.Companion.MUSIC_VIDEO_TYPE_OMV
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt

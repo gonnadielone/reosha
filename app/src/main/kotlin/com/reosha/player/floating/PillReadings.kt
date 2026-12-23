@@ -28,24 +28,26 @@ internal data class ReadingSettings(
     val language: String,
     val sourceLanguage: String,
     val mode: String,
+    val hangul: Boolean,
 )
 
 internal fun readingSettings(context: Context): Flow<ReadingSettings> = context.dataStore.data
     .map { prefs ->
         ReadingSettings(
-            romanize = RomanizeLanguageKeys.associateWith { prefs[it] ?: true },
+            romanize = RomanizeLanguageKeys.associateWith { prefs[it] ?: com.reosha.player.constants.defaultRomanize(it) },
             romanizedAsMain = prefs[LyricsRomanizeAsMainKey] ?: false,
-            language = prefs[TranslateLanguageKey]?.takeIf { it.isNotBlank() } ?: "en",
+            language = prefs[TranslateLanguageKey]?.takeIf { it.isNotBlank() } ?: com.reosha.player.constants.defaultTranslateLanguage(),
             sourceLanguage = prefs[TranslateSourceLanguageKey]?.takeIf { it.isNotBlank() } ?: "auto",
             mode = prefs[TranslateModeKey] ?: "line",
+            hangul = (prefs[com.reosha.player.constants.LyricsReadingScriptKey] ?: com.reosha.player.constants.defaultReadingScript()) == "hangul",
         )
     }
     .distinctUntilChanged()
 
-// every line's romanisation, worked out the way the lyrics page does it; null when the song is in nothing reosha romanises
+// every line's romanisation, worked out the way the lyrics page does it; null when the song is in nothing mochy romanises
 internal suspend fun romanizedLines(lines: List<LyricsEntry>, settings: ReadingSettings): List<LineReading?>? {
     val out = arrayOfNulls<LineReading>(lines.size)
-    readSong(lines, allowed = { settings.romanize[it] != false }) { index, reading -> out[index] = reading }
+    readSong(lines, allowed = { settings.romanize[it] != false }, hangul = settings.hangul) { index, reading -> out[index] = reading }
     return out.takeIf { found -> found.any { !it?.text.isNullOrBlank() } }?.toList()
 }
 

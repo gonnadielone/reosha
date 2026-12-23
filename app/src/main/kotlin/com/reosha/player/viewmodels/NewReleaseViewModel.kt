@@ -5,9 +5,9 @@ package com.reosha.player.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.filterExplicit
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.filterExplicit
 import com.reosha.player.constants.HideExplicitKey
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.utils.dataStore
@@ -33,7 +33,7 @@ constructor(
 
     init {
         viewModelScope.launch {
-            YouTube
+            CatalogBackend
                 .newReleaseAlbums()
                 .onSuccess { albums ->
                     val artists: MutableMap<Int, String> = mutableMapOf()

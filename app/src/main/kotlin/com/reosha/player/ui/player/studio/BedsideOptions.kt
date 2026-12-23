@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +29,7 @@ import com.reosha.player.ui.player.bedside.coverTint
 import com.reosha.player.ui.player.bedside.openLockScreenAccess
 import com.reosha.player.ui.player.bedside.rememberLockScreenAccess
 import com.reosha.player.ui.player.customize.CoverOption
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.utils.rememberEnumPreference
 import com.reosha.player.utils.rememberPreference
 

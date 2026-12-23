@@ -22,7 +22,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,8 +64,10 @@ import com.reosha.player.ui.screens.setup.onboarding.CardInfo
 import com.reosha.player.ui.screens.setup.onboarding.CurtainSpan
 import com.reosha.player.ui.screens.setup.onboarding.CurtainTravel
 import com.reosha.player.ui.screens.setup.onboarding.DoneStep
+import com.reosha.player.ui.screens.setup.onboarding.EssentialsPage
 import com.reosha.player.ui.screens.setup.onboarding.HelloCardStep
 import com.reosha.player.ui.screens.setup.onboarding.ImportAskPage
+import com.reosha.player.ui.screens.setup.onboarding.ModulePackPage
 import com.reosha.player.ui.screens.setup.onboarding.Onb
 import com.reosha.player.ui.screens.setup.onboarding.OnboardingBrowserSheet
 import com.reosha.player.ui.screens.setup.onboarding.ProfilePage
@@ -80,9 +81,11 @@ import com.reosha.player.ui.screens.setup.onboarding.WelcomeBackPage
 import com.reosha.player.ui.screens.setup.onboarding.WhatToSyncPage
 import com.reosha.player.ui.screens.setup.onboarding.WipeCurtain
 import com.reosha.player.ui.screens.setup.onboarding.rememberOnboardingCloud
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.AppMotion
 import com.reosha.player.ui.utils.HighRefreshWhile
 import com.reosha.player.utils.rememberPreference
+import com.reosha.player.viewmodels.EssentialsViewModel
 import com.reosha.player.viewmodels.OnboardingViewModel
 import com.reosha.player.viewmodels.TransferStep
 import com.reosha.player.viewmodels.TransferViewModel
@@ -98,7 +101,7 @@ private enum class Step {
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
-    TutorialEditor, TutorialGestures, TutorialMenu,
+    ModulePack, Essentials, TutorialEditor, TutorialGestures, TutorialMenu,
     Done,
 }
 
@@ -113,15 +116,20 @@ private val CurtainEasing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
 private val ZipTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
 private val CsvTypes = arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")
 
-/** the onboarding flow: welcome, terms, new or returning, import or restore, profile card, hello, warnings, the tutorial, done */
+/** the onboarding flow: welcome, terms, new or returning, import or restore, profile card, hello, warnings, an essential pack, the tutorial, done */
 @Composable
 fun SetupWizardScreen(
     onComplete: (String, Uri?) -> Unit,
     onDrag: (Float) -> Unit,
     onDragRelease: () -> Unit,
+    modulePackOnly: Boolean = false,
+    onModulePackDone: () -> Unit = {},
 ) {
     val vm: OnboardingViewModel = hiltViewModel()
+    val essentials: EssentialsViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
+    // locked for this sheet presentation so closing the sheet never flips the mode mid-slide
+    val packOnly = remember { modulePackOnly }
 
     // empty until setup knows whether it's carrying on after a restore, so the welcome never flashes first
     val history = remember { mutableStateListOf<Step>() }
@@ -149,6 +157,10 @@ fun SetupWizardScreen(
 
     LaunchedEffect(Unit) {
         vm.reset()
+        if (packOnly) {
+            history.add(Step.ModulePack)
+            return@LaunchedEffect
+        }
         if (!vm.resumingAfterRestore()) {
             history.add(Step.Welcome)
             return@LaunchedEffect
@@ -162,7 +174,7 @@ fun SetupWizardScreen(
             cardNumber = profile.cardNumber ?: vm.cardNumber,
             joinedText = vm.joinedText(profile.joinedEpochDay),
         )
-        history.add(Step.TutorialEditor)
+        history.add(if (essentials.hasOne()) Step.TutorialEditor else Step.ModulePack)
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -228,7 +240,7 @@ fun SetupWizardScreen(
     // a failed import goes back to the choices and says why there
     LaunchedEffect(importStep) {
         when (val now = importStep) {
-            // unpacked, and reosha restarts in a moment: setup carries on after it instead of starting over
+            // unpacked, and mochy restarts in a moment: setup carries on after it instead of starting over
             TransferStep.Done -> vm.markResumeAfterRestore()
             is TransferStep.Failed -> {
                 if (step == Step.Restoring) {
@@ -361,9 +373,12 @@ fun SetupWizardScreen(
 
     val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = vm.cardNumber, joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText))
 
-    fun afterSettings(replaceCurrent: Boolean = false) = go(Step.TutorialEditor, replaceCurrent = replaceCurrent)
+    // someone who already has an essential pack (setup run again, say) goes straight on to the tutorial
+    fun afterSettings(replaceCurrent: Boolean = false) {
+        scope.launch { go(if (essentials.hasOne()) Step.TutorialEditor else Step.ModulePack, replaceCurrent = replaceCurrent) }
+    }
 
-    // after hello: the blur warning only on a phone that struggles with it, then on to the tutorial
+    // after hello: the blur warning only on a phone that struggles with it, then on to the packs
     fun afterHello() {
         if (vm.blur?.verdict == BlurCapability.Verdict.Laggy) go(Step.BlurWarning, replaceCurrent = true) else afterSettings(replaceCurrent = true)
     }
@@ -464,6 +479,7 @@ fun SetupWizardScreen(
                             )
 
                             Step.WelcomeBack -> WelcomeBackPage(
+                                driveAvailable = cloud.driveAvailable,
                                 waiting = cloud.waiting,
                                 message = importError ?: cloud.message,
                                 isProblem = importError != null || cloud.isProblem,
@@ -548,6 +564,26 @@ fun SetupWizardScreen(
                                 onDisableBlurChange = onDisableBlurChange,
                                 detected = vm.blur?.summary,
                                 onContinue = { afterSettings() },
+                            )
+
+                            Step.ModulePack -> ModulePackPage(
+                                onContinue = {
+                                    essentials.load()
+                                    go(Step.Essentials)
+                                },
+                                onSkip = { if (packOnly) onModulePackDone() else go(Step.TutorialEditor) },
+                            )
+
+                            Step.Essentials -> EssentialsPage(
+                                list = essentials.list,
+                                preinstalled = essentials.preinstalled.collectAsState().value,
+                                installing = essentials.installing,
+                                installed = essentials.installed,
+                                problem = essentials.problem?.let { stringResource(it) },
+                                onPick = essentials::install,
+                                onRetry = essentials::retry,
+                                onContinue = { if (packOnly) onModulePackDone() else go(Step.TutorialEditor) },
+                                onBack = ::back,
                             )
 
                             Step.TutorialEditor, Step.TutorialGestures, Step.TutorialMenu -> {

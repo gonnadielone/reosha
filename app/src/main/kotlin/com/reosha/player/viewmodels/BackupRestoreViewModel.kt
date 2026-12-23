@@ -192,7 +192,7 @@ class BackupRestoreViewModel @Inject constructor(
                                         id = "",
                                         title = title,
                                     ),
-                                    artists = artists,
+                                    unorderedArtists = artists,
                                 )
                                 songs.add(mockSong)
 
@@ -218,7 +218,7 @@ class BackupRestoreViewModel @Inject constructor(
             Timber.tag("CSV_IMPORT").e(it, "CSV import failed")
             Toast.makeText(
                 context,
-                "Failed to import CSV file",
+                context.getString(R.string.csv_import_failed),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -226,7 +226,7 @@ class BackupRestoreViewModel @Inject constructor(
         if (songs.isEmpty()) {
             Toast.makeText(
                 context,
-                "No songs found. Invalid file, or perhaps no song matches were found.",
+                context.getString(R.string.final_csv_no_songs_found),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -279,7 +279,7 @@ class BackupRestoreViewModel @Inject constructor(
                                     id = "",
                                     title = title,
                                 ),
-                                artists = artists.map { ArtistEntity("", it) },
+                                unorderedArtists = artists.map { ArtistEntity("", it) },
                             )
                             songs.add(mockSong)
 
@@ -292,7 +292,7 @@ class BackupRestoreViewModel @Inject constructor(
         if (songs.isEmpty()) {
             Toast.makeText(
                 context,
-                "No songs found. Invalid file, or perhaps no song matches were found.",
+                context.getString(R.string.final_csv_no_songs_found),
                 Toast.LENGTH_SHORT
             ).show()
         }

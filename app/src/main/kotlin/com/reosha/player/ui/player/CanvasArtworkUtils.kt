@@ -1,34 +1,39 @@
-// CanvasArtworkUtils.kt
+// animated cover cache and lookup delegated solely to installed .mochypck canvas providers; zero built-in online sources
 
 package com.reosha.player.ui.player
 
 import android.content.Context
+import android.net.ConnectivityManager
+import androidx.core.content.getSystemService
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import com.reosha.player.applecanvas.AppleMusicCanvasProvider
-import com.reosha.player.canvas.CanvasArtwork
-import com.reosha.player.canvas.MonochromeApiCanvas
-import com.reosha.player.canvas.SpotifyCanvasProvider
+import com.reosha.player.backend.CanvasBackend
 import com.reosha.player.constants.CanvasOrder
 import com.reosha.player.constants.CanvasOrderKey
-import com.reosha.player.constants.CanvasSource
+import com.reosha.player.constants.CanvasSourcesKey
+import com.reosha.player.modules.graph.AppRoutes
+import com.reosha.player.modules.graph.GraphMigration
+import com.reosha.player.modules.graph.Slot
+import com.reosha.player.modules.graph.SlotItems
 import com.reosha.player.constants.KeepCanvasesKey
 import com.reosha.player.constants.SpotifyCanvasKey
 import com.reosha.player.extensions.toEnum
+import com.reosha.player.module.TrackQuery
+import com.reosha.player.module.catalog.CanvasArtwork
+import com.reosha.player.utils.DataSaver
 import com.reosha.player.utils.dataStore
 import com.reosha.player.utils.get
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
-// the animated cover on the player right now, so the player's menu only offers its quality while one plays
 object PlayerCanvasPlayback {
-    // the short side of the picture playing, 0 when no animated cover is up
     var playingSide by mutableIntStateOf(0)
         private set
     private var owner: Any? = null
 
-    // the cover that reported a picture last owns the value, so the song swiping away can't clear the new one's
     fun report(owner: Any, side: Int) {
         if (side > 0) {
             this.owner = owner
@@ -46,23 +51,19 @@ object CanvasArtworkPlaybackCache {
     @Volatile private var maxSize = defaultMaxSize
 
     @Synchronized
-    fun get(mediaId: String): CanvasArtwork? {
-        if (maxSize <= 0) return null
-        return map[mediaId]
-    }
+    fun get(mediaId: String): CanvasArtwork? = if (maxSize <= 0) null else map[mediaId]
 
     @Synchronized
     fun put(mediaId: String, artwork: CanvasArtwork) {
         val limit = maxSize
-        if (limit <= 0) return
-        if (mediaId.isBlank()) return
+        if (limit <= 0 || mediaId.isBlank()) return
         map[mediaId] = artwork
         while (map.size > limit) {
             val it = map.entries.iterator()
             if (it.hasNext()) {
                 it.next()
                 it.remove()
-            }
+            } else break
         }
     }
 
@@ -83,14 +84,22 @@ object CanvasArtworkPlaybackCache {
             if (it.hasNext()) {
                 it.next()
                 it.remove()
-            } else {
-                break
-            }
+            } else break
         }
     }
 }
 
-// asks the canvas sources in the order picked in app behaviour and keeps the first loop one of them has; with keep animated covers on, a song seen before is answered from the phone
+/** the canvas sources in the app graph's order, paused ones left out; empty when canvas is unplugged */
+internal fun canvasSources(context: Context): List<String> {
+    if (!AppRoutes.isLive(Slot.Canvas)) return emptyList()
+    val saved = context.dataStore[CanvasSourcesKey]?.split(',')?.map { it.trim() }?.filter { it in SlotItems.CanvasSources }
+    // before the graph's first start the old six-way order and the spotify switch still decide
+    val order = saved ?: context.dataStore[CanvasOrderKey].toEnum(CanvasOrder.APPLE_TIDAL_SPOTIFY).sources.map(GraphMigration::canvasKeyOf)
+        .filter { it != SlotItems.CanvasSpotify || context.dataStore.get(SpotifyCanvasKey, false) }
+    return (order + SlotItems.CanvasSources.filter { saved != null && it !in order }).distinct().filterNot { AppRoutes.isPaused(Slot.Canvas, it) }
+}
+
+// asks the canvas sources in the app graph's order and keeps the first loop one of them has; with keep animated covers on, a song seen before is answered from the phone
 internal suspend fun findCanvas(
     context: Context,
     title: String,
@@ -99,77 +108,98 @@ internal suspend fun findCanvas(
     storefront: String = "us",
     durationSec: Int? = null,
 ): CanvasArtwork? {
-    val order = context.dataStore[CanvasOrderKey].toEnum(CanvasOrder.APPLE_TIDAL_SPOTIFY)
-    val spotify = context.dataStore.get(SpotifyCanvasKey, false)
+    if (CanvasBackend.providers.isEmpty()) return null
+    val orderKeys = canvasSources(context).takeIf { it.isNotEmpty() } ?: return null
+    val spotify = SlotItems.CanvasSpotify in orderKeys
     val key = if (context.dataStore.get(KeepCanvasesKey, true)) {
-        CanvasLookupStore.keyFor("${order.name}/$spotify", storefront, title, artist, album, durationSec)
+        CanvasLookupStore.keyFor(orderKeys.joinToString("-"), storefront, title, artist, album, durationSec)
     } else null
     if (key != null) CanvasLookupStore.find(context, key)?.let { return it.artwork }
+    val query = TrackQuery(
+        title = title,
+        artists = listOf(artist).filter { it.isNotBlank() },
+        album = album,
+        durationMs = durationSec?.takeIf { it > 0 }?.times(1000L),
+    )
     val found = withContext(Dispatchers.IO) {
-        order.sources.firstNotNullOfOrNull { source ->
-            when (source) {
-                CanvasSource.APPLE_MUSIC -> AppleMusicCanvasProvider.getBySongArtist(title, artist, album, storefront, durationSec)
-                CanvasSource.TIDAL -> MonochromeApiCanvas.getBySongArtist(title, artist, album, durationSec)
-                CanvasSource.SPOTIFY -> if (spotify) SpotifyCanvasProvider.getBySongArtist(context, title, artist, durationSec) else null
-            }?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
-        }
+        CanvasBackend.canvasForTrack(
+            track = query,
+            preferredOrder = orderKeys,
+            allowSpotify = spotify,
+            storefront = storefront,
+        )
     }
     if (key != null) CanvasLookupStore.keep(context, key, found)
     return found
 }
 
-// the song's animated cover from the cache, else from the sources, kept for next time; the names are cleaned off the main thread
-internal suspend fun findCanvasCached(context: Context, mediaId: String, title: String, artist: String, durationSec: Int?): CanvasArtwork? {
-    CanvasArtworkPlaybackCache.get(mediaId)?.let { return it }
-    val (cleanTitle, cleanArtist) = withContext(Dispatchers.Default) { normalizeCanvasSongTitle(title) to normalizeCanvasArtistName(artist) }
-    if (cleanTitle.length < 2 || cleanArtist.length < 2) return null
-    return findCanvas(context, cleanTitle, cleanArtist, durationSec = durationSec)?.also { CanvasArtworkPlaybackCache.put(mediaId, it) }
+// check the connection once off the ui thread before either a saved url or a fresh lookup can start a video
+internal suspend fun findPlaybackCanvas(
+    context: Context,
+    mediaId: String,
+    title: String,
+    artist: String,
+    wifiOnly: Boolean,
+    durationSec: Int? = null,
+    album: String? = null,
+    home: Boolean = false,
+    settleMillis: Long = 0L,
+): CanvasArtwork? = withContext(Dispatchers.IO) {
+    val cached = CanvasArtworkPlaybackCache.get(mediaId)
+    if (cached == null && CanvasBackend.providers.isEmpty()) return@withContext null
+    val metered = context.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
+    if ((wifiOnly && metered) || DataSaver.isActive(metered)) return@withContext null
+    if (cached != null) return@withContext cached
+    if (settleMillis > 0L) {
+        // wait only for a new lookup, another surface may have found it while the song settled
+        delay(settleMillis)
+        CanvasArtworkPlaybackCache.get(mediaId)?.let { return@withContext it }
+    }
+
+    val cleanTitle = normalizeCanvasSongTitle(title)
+    val cleanArtist = normalizeCanvasArtistName(artist)
+    // home also matches single letter names and looks up the album in the local store
+    val minLength = if (home) 1 else 2
+    if (cleanTitle.length < minLength || cleanArtist.length < minLength) return@withContext null
+    val storefront = if (home) Locale.getDefault().country.takeIf { it.length == 2 }?.lowercase(Locale.ROOT) ?: "us" else "us"
+    findCanvas(context, cleanTitle, cleanArtist, album, storefront, durationSec)?.also { CanvasArtworkPlaybackCache.put(mediaId, it) }
+}
+
+private object CanvasPatterns {
+    val Brackets = Regex("\\s*\\[[^]]*]")
+    val FeaturedArtists = Regex("\\s*\\((?:feat\\.?|ft\\.?|featuring|with)\\b[^)]*\\)", RegexOption.IGNORE_CASE)
+    val ParenthesizedVersion = Regex("\\s*\\((?:official\\s*)?(?:music\\s*)?(?:video|mv|lyrics?|audio|visualizer|live|remaster(?:ed)?|version|edit|mix|remix)[^)]*\\)", RegexOption.IGNORE_CASE)
+    val VersionSuffix = Regex("\\s*-\\s*(?:official\\s*)?(?:music\\s*)?(?:video|mv|lyrics?|audio|visualizer|live|remaster(?:ed)?|version|edit|mix|remix)\\b.*$", RegexOption.IGNORE_CASE)
+    val Spaces = Regex("\\s+")
+    val ArtistSeparator = Regex("(?:\\s*,\\s*|\\s*&\\s*|\\s+×\\s+|\\s+x\\s+|\\bfeat\\.?\\b|\\bft\\.?\\b|\\bfeaturing\\b|\\bwith\\b)", RegexOption.IGNORE_CASE)
 }
 
 internal fun normalizeCanvasSongTitle(raw: String): String {
-    val stripped =
-        raw
-            .replace(Regex("\\s*\\[[^]]*]"), "")
-            .replace(
-                Regex(
-                    "\\s*\\((?:feat\\.?|ft\\.?|featuring|with)\\b[^)]*\\)",
-                    RegexOption.IGNORE_CASE,
-                ),
-                "",
-            )
-            .replace(
-                Regex(
-                    "\\s*\\((?:official\\s*)?(?:music\\s*)?(?:video|mv|lyrics?|audio|visualizer|live|remaster(?:ed)?|version|edit|mix|remix)[^)]*\\)",
-                    RegexOption.IGNORE_CASE,
-                ),
-                "",
-            )
-            .replace(
-                Regex(
-                    "\\s*-\\s*(?:official\\s*)?(?:music\\s*)?(?:video|mv|lyrics?|audio|visualizer|live|remaster(?:ed)?|version|edit|mix|remix)\\b.*$",
-                    RegexOption.IGNORE_CASE,
-                ),
-                "",
-            )
-            .replace(Regex("\\s+"), " ")
-            .trim()
-
-    return stripped
-        .trim('-')
-        .replace(Regex("\\s+"), " ")
+    val stripped = raw
+        .replace(CanvasPatterns.Brackets, "")
+        .replace(CanvasPatterns.FeaturedArtists, "")
+        .replace(CanvasPatterns.ParenthesizedVersion, "")
+        .replace(CanvasPatterns.VersionSuffix, "")
+        .replace(CanvasPatterns.Spaces, " ")
         .trim()
+    return stripped.trim('-').replace(CanvasPatterns.Spaces, " ").trim()
 }
 
 internal fun normalizeCanvasArtistName(raw: String): String {
-    val first =
-        raw
-            .split(
-                Regex(
-                    "(?:\\s*,\\s*|\\s*&\\s*|\\s+×\\s+|\\s+x\\s+|\\bfeat\\.?\\b|\\bft\\.?\\b|\\bfeaturing\\b|\\bwith\\b)",
-                    RegexOption.IGNORE_CASE,
-                ),
-                limit = 2,
-            ).firstOrNull().orEmpty()
-
-    return first.replace(Regex("\\s+"), " ").trim()
+    val first = raw
+        .split(CanvasPatterns.ArtistSeparator, limit = 2)
+        .firstOrNull().orEmpty()
+    return first.replace(CanvasPatterns.Spaces, " ").trim()
 }
+
+// apple now bakes .jpg into some templates (artist name logos), and a jpg logo comes back on a white box instead of see-through
+private val BakedArtworkFormat = Regex("""(\d+x\d+(?:bb|sr|cc)(?:-\d+)?)\.(jpg|png|webp)$""")
+
+/** rewrites an apple music artwork template url to a requested pixel size; pure string helper */
+fun appleArtworkUrl(template: String, width: Int, height: Int, format: String = "jpg"): String =
+    template
+        .replace("{w}", width.toString())
+        .replace("{h}", height.toString())
+        .replace("{f}", format)
+        .replace("{c}", "bb")
+        .replace(BakedArtworkFormat, "$1.$format")

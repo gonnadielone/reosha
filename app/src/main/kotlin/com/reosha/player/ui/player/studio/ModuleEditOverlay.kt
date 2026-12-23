@@ -1,4 +1,4 @@
-// the module player's editor over the player, the way the flagship's looks: reosha's top bar, a panel for the open part with its choices side by side and its settings, and the parts with no block of their own along the bottom (docs/wiki, your own editor)
+// the module player's editor over the player, the way the flagship's looks: mochy's top bar, a panel for the open part with its choices side by side and its settings, and the parts with no block of their own along the bottom (docs/wiki, your own editor)
 
 package com.reosha.player.ui.player.studio
 
@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +58,7 @@ import com.reosha.player.modules.skin.SkinEditPart
 import com.reosha.player.ui.component.GlassState
 import com.reosha.player.ui.player.styles.ModuleEditorState
 import com.reosha.player.ui.screens.settings.modules.ModuleOptions
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.stableStatusBars
 import dagger.hilt.android.EntryPointAccessors
 

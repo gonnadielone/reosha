@@ -22,12 +22,12 @@ class CrashHandler private constructor(
         try {
             val crashLog = sanitizeCrashLog(buildCrashLog(throwable))
             Timber.e("App crashed:\n%s", crashLog)
-            // Timber isn't planted in release builds, and the process is killed right after: without
-            // this a release crash left nothing behind at all. Log.e is kept by R8.
-            android.util.Log.e("ReoshaCrash", crashLog)
-            // and on the phone, because logcat has long moved on by the time a crash gets looked at.
-            // Read it back with `adb shell run-as <package> cat files/last_crash.txt`.
+            // timber isn't planted in release builds and the process is killed right after, so without this a release crash left nothing behind at all, log e is kept by r8
+            android.util.Log.e("MochyCrash", crashLog)
+            // and on the phone since logcat has long moved on by the time a crash gets looked at, read it back with adb shell run as the package cat files last crash txt
             runCatching { java.io.File(applicationContext.filesDir, LAST_CRASH_FILE).writeText(crashLog) }
+            // and in chy'logs, which keeps the last few crashes instead of only the newest
+            com.reosha.player.utils.chylog.ChyLog.recordCrash(applicationContext, crashLog)
 
             android.os.Process.killProcess(android.os.Process.myPid())
             exitProcess(1)
@@ -44,7 +44,7 @@ class CrashHandler private constructor(
         }.toString()
 
         return buildString {
-            appendLine("reosha Crash Report")
+            appendLine("mochy Crash Report")
             appendLine("=".repeat(50))
             appendLine()
             appendLine("Manufacturer: ${Build.MANUFACTURER}")
@@ -65,7 +65,7 @@ class CrashHandler private constructor(
         const val LAST_CRASH_FILE = "last_crash.txt"
 
         private val AuthHeaderPattern = Regex(
-            """(?i)(Authorization|Proxy-Authorization|X-Reosha-Auth|X-Reosha-Key)\s*[:=]\s*([^\r\n,]+)""",
+            """(?i)(Authorization|Proxy-Authorization|X-Mochy-Auth|X-Mochy-Key)\s*[:=]\s*([^\r\n,]+)""",
         )
         private val BearerOrBasicPattern = Regex(
             """(?i)\b(Bearer|Basic|Token|SAPISIDHASH|DeepL-Auth-Key)\s+[A-Za-z0-9._~+/=-]{6,}""",

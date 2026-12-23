@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,6 +50,7 @@ import com.reosha.player.ui.component.SettingsItem
 import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.menu.ResyncLinkDialog
 import com.reosha.player.ui.screens.setup.onboarding.ProviderSquircle
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.utils.rememberPreference
 import com.reosha.player.viewmodels.AccountImportViewModel
 import com.reosha.player.viewmodels.ImportSyncViewModel
@@ -82,22 +82,6 @@ internal const val ApplePageProbeJs = """
     if (!m) return null;
     return { dev: m.developerToken || null, user: m.musicUserToken || null };
   } catch (e) { return null; }
-})();
-"""
-
-/** music.apple.com opens signed out, so press its sign in button once per page to bring the form up straight away */
-internal const val AppleAutoSignInJs = """
-(function() {
-  try {
-    if (window.__reoshaSignInPressed) return 'pressed';
-    var m = window.MusicKit && MusicKit.getInstance && MusicKit.getInstance();
-    if (m && m.isAuthorized) return 'authorized';
-    var button = document.querySelector('[data-testid="sign-in-button"]');
-    if (!button) return 'waiting';
-    window.__reoshaSignInPressed = true;
-    button.click();
-    return 'pressed';
-  } catch (e) { return 'error'; }
 })();
 """
 
@@ -135,7 +119,7 @@ internal fun isSpotifyPostLoginUrl(rawUrl: String?): Boolean {
 private val SpotifySessionProbeJs = """
 (function() {
   try {
-    if (window.__reoshaSessionProbed) return 'done';
+    if (window.__mochySessionProbed) return 'done';
     var token = null, anonymous = null, clientId = null, clientVersion = null;
     var sessionEl = document.getElementById('session');
     if (sessionEl && sessionEl.textContent) {
@@ -162,7 +146,7 @@ private val SpotifySessionProbeJs = """
         clientId: clientId,
         clientVersion: clientVersion
       }), location.href);
-      if (token && anonymous === false && clientVersion) window.__reoshaSessionProbed = true;
+      if (token && anonymous === false && clientVersion) window.__mochySessionProbed = true;
     }
     return 'ok';
   } catch (e) { return 'error'; }
@@ -173,10 +157,10 @@ private val SpotifySessionProbeJs = """
 private val SpotifyFindQueriesJs = """
 (function() {
   try {
-    if (window.__reoshaQueriesFound) return 'done';
-    if (window.__reoshaFinding) return 'finding';
-    var scanned = window.__reoshaScanned = window.__reoshaScanned || {};
-    var known = window.__reoshaFoundQueries = window.__reoshaFoundQueries || {};
+    if (window.__mochyQueriesFound) return 'done';
+    if (window.__mochyFinding) return 'finding';
+    var scanned = window.__mochyScanned = window.__mochyScanned || {};
+    var known = window.__mochyFoundQueries = window.__mochyFoundQueries || {};
     var sources = [];
     [].forEach.call(document.scripts, function(s) { if (s.src) sources.push(s.src); });
     (performance.getEntriesByType('resource') || []).forEach(function(e) { sources.push(e.name); });
@@ -184,7 +168,7 @@ private val SpotifyFindQueriesJs = """
       return /spotifycdn\.com\/.*\.js(?:[?#]|$)/.test(src) && !scanned[src] && sources.indexOf(src) === i;
     });
     if (!sources.length) return 'waiting';
-    window.__reoshaFinding = true;
+    window.__mochyFinding = true;
     var found = {};
     Promise.all(sources.map(function(src) {
       scanned[src] = true;
@@ -205,11 +189,11 @@ private val SpotifyFindQueriesJs = """
       var hasLibrary = Object.keys(known).some(function(k) { return /^libraryV\d+$/.test(k); });
       var hasLiked = !!known.fetchLibraryTracks;
       var hasPlaylist = !!(known.fetchPlaylistContents || known.fetchPlaylist || known.fetchPlaylistWithGatedEntityRelations);
-      if (hasLibrary && hasLiked && hasPlaylist) window.__reoshaQueriesFound = true;
-      window.__reoshaFinding = false;
+      if (hasLibrary && hasLiked && hasPlaylist) window.__mochyQueriesFound = true;
+      window.__mochyFinding = false;
     });
     return 'finding';
-  } catch (e) { window.__reoshaFinding = false; return 'error'; }
+  } catch (e) { window.__mochyFinding = false; return 'error'; }
 })();
 """
 
@@ -261,7 +245,7 @@ internal fun AccountService.onSignInTick(
         }
 
         AccountService.APPLE_MUSIC -> {
-            view.evaluateJavascript(AppleAutoSignInJs, null)
+            if (!isPlayerPage(view.url, playerOrigins)) return
             view.evaluateJavascript(ApplePageProbeJs, onApplePageProbe)
             onCookies(CookieManager.getInstance().getCookie("https://music.apple.com"))
         }
@@ -546,7 +530,6 @@ private fun PickForResyncContent(
             listOf(
                 SettingsItem(
                     title = { Text(stringResource(R.string.account_import_not_in_account)) },
-                    descriptionText = stringResource(R.string.account_import_paste_link_instead),
                     icon = painterResource(R.drawable.link),
                     iconShape = CircleShape,
                     onClick = onPasteLink,
@@ -627,14 +610,6 @@ private fun ChoosingContent(
                                 ?: stringResource(R.string.account_import_signed_in_service, service.label),
                         )
                     },
-                    descriptionText =
-                        if (service ==
-                            AccountService.YOUTUBE_MUSIC
-                        ) {
-                            stringResource(R.string.account_import_manage_on_sync)
-                        } else {
-                            stringResource(R.string.account_import_use_different)
-                        },
                     icon = painterResource(R.drawable.account),
                     iconShape = CircleShape,
                     onClick = onSwitchAccount,
@@ -649,14 +624,6 @@ private fun ChoosingContent(
                             },
                         )
                     },
-                    descriptionText =
-                        if (selectedCount ==
-                            0
-                        ) {
-                            stringResource(R.string.account_import_tick_below)
-                        } else {
-                            stringResource(R.string.account_import_next_add_yt)
-                        },
                     icon = painterResource(R.drawable.playlist_add),
                     iconShape = CircleShape,
                     enabled = selectedCount > 0,

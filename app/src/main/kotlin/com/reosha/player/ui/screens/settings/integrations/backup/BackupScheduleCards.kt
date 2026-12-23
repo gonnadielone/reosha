@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import com.reosha.player.ui.screens.settings.storage.StorageCard
 import com.reosha.player.ui.screens.settings.storage.StorageCardColumn
 import com.reosha.player.ui.screens.settings.storage.StorageMuted
 import com.reosha.player.ui.screens.settings.storage.storageText
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.utils.rememberPreference
 
 private const val MinutesInHour = 60

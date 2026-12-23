@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 
-/** backups in reosha's app folder on dropbox (apps/<app name>), the only folder the app can see */
+/** backups in mochy's app folder on dropbox (apps/<app name>), the only folder the app can see */
 internal class DropboxCloud(private val session: OAuthSession) : BackupCloud {
     // dropbox takes at most 150 mb in one request, so every backup goes up in pieces through an upload session
     override suspend fun upload(file: File, name: String, onProgress: (Float) -> Unit) {
@@ -39,7 +39,7 @@ internal class DropboxCloud(private val session: OAuthSession) : BackupCloud {
             val entries = page.optJSONArray("entries")
             for (i in 0 until (entries?.length() ?: 0)) {
                 val entry = entries!!.getJSONObject(i)
-                if (entry.optString(".tag") != "file" || !BackupNames.isBackup(entry.optString("name"))) continue
+                if (entry.optString(".tag") != "file") continue
                 found += CloudBackupFile(
                     id = entry.getString("id"),
                     name = entry.getString("name"),

@@ -17,6 +17,7 @@ object ProfileSwap {
     private const val NextName = "next.json"
     private const val JournalName = "swap.json"
     private const val TrashName = "trash"
+    private const val IconName = "app_icon.xml"
 
     // the system's own folders, the shared profile folder and a waiting import stay where they are
     private val Fixed = setOf("lib", "code_cache", "profiles")
@@ -64,6 +65,9 @@ object ProfileSwap {
         }
 
         if (journal.optInt("phase", 1) == 1) {
+            // the launcher icon is the phone's, not a profile's, so its setting travels with every switch
+            val icon = File(data, "shared_prefs/$IconName")
+            if (icon.exists()) icon.copyTo(File(root, IconName), overwrite = true) else File(root, IconName).delete()
             val parked = Profiles.parkedDir(app, from)
             for (entry in data.listFiles().orEmpty()) {
                 if (entry.name in fixed) continue
@@ -83,6 +87,7 @@ object ProfileSwap {
             moveInto(entry, data)
         }
         waiting.delete()
+        File(root, IconName).takeIf { it.exists() }?.copyTo(File(data, "shared_prefs/$IconName").apply { parentFile?.mkdirs() }, overwrite = true)
 
         if (drop) {
             Profiles.remove(app, from)

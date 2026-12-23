@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,10 +32,13 @@ import com.reosha.player.constants.HomeStyle
 import com.reosha.player.constants.PlayerStyle
 import com.reosha.player.constants.PlaylistStyle
 import com.reosha.player.ui.screens.audiolab.LabColors
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 
 internal val PreviewWidth = 133.dp
 
-private val FrameShape = RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp)
+private val FrameShape by squarable { RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp) }
 internal val FrameFill = Color(0xFF2B2B2D)
 internal val ArtFill = Brush.verticalGradient(listOf(Color(0xFF636365), Color(0xFF3F3F41)))
 private val SoftArtFill = Brush.verticalGradient(listOf(Color(0xFF545456), FrameFill))
@@ -44,7 +46,7 @@ private val ArtLight = Color(0xFF7C7C7E)
 internal val Ink = Color.White.copy(alpha = 0.92f)
 internal val Bone = Color.White.copy(alpha = 0.2f)
 internal val BoneDim = Color.White.copy(alpha = 0.1f)
-private val Pill = RoundedCornerShape(50)
+private val Pill by squarable { RoundedCornerShape(50) }
 
 // the little phone screen peeking up from a style card's bottom right, sinking into the card at its foot
 @Composable
@@ -68,7 +70,7 @@ internal fun PreviewFrame(
     )
 }
 
-private val FloatingFrameShape = RoundedCornerShape(15.dp)
+private val FloatingFrameShape by squarable { RoundedCornerShape(15.dp) }
 
 private val SinkingFoot = Modifier.drawWithCache {
     val top = size.height * 0.72f
@@ -185,7 +187,7 @@ internal fun PlayerStylePreview(style: PlayerStyle) {
 internal fun HomeStylePreview(style: HomeStyle, coverRadius: Dp) {
     val radius = RoundedCornerShape(scaledRadius(coverRadius, 0.2f))
     when (style) {
-        HomeStyle.REOSHAY -> Column(Modifier.fillMaxSize()) {
+        HomeStyle.MOCHYY -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(108.dp).background(ArtFill)) {
                 TitleBars(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp))
             }
@@ -277,7 +279,7 @@ private fun TrackRow(coverRadius: Dp) {
 }
 
 @Composable
-private fun ListenRow(shape: RoundedCornerShape) {
+private fun ListenRow(shape: CornerBasedShape) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.size(22.dp).background(Bone, shape))
         Spacer(Modifier.width(6.dp))
@@ -290,7 +292,7 @@ private fun ListenRow(shape: RoundedCornerShape) {
 }
 
 @Composable
-private fun HopTile(shape: RoundedCornerShape, modifier: Modifier) {
+private fun HopTile(shape: CornerBasedShape, modifier: Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.height(24.dp).clip(shape).background(BoneDim),
@@ -306,7 +308,7 @@ private fun HopTile(shape: RoundedCornerShape, modifier: Modifier) {
 
 // a row of album squares, the third cut off at the edge like a real shelf
 @Composable
-private fun Shelf(shape: RoundedCornerShape, modifier: Modifier = Modifier) {
+private fun Shelf(shape: CornerBasedShape, modifier: Modifier = Modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
         repeat(3) { Box(Modifier.size(34.dp).background(Bone, shape)) }
     }

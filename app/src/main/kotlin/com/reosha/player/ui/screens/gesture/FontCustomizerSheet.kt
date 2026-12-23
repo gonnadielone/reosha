@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.UploadFile
@@ -84,6 +82,7 @@ import com.reosha.player.ui.component.bleedHorizontally
 import com.reosha.player.ui.component.pressBounce
 import com.reosha.player.ui.player.menu.MenuRowSurface
 import com.reosha.player.ui.theme.AppFonts
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.FollowGlobalFontId
 import com.reosha.player.ui.theme.FontCapabilities
 import com.reosha.player.ui.theme.FontOption
@@ -92,16 +91,18 @@ import com.reosha.player.ui.theme.ResolvedFonts
 import com.reosha.player.ui.theme.ResolvedRoleFont
 import com.reosha.player.ui.theme.RoleFontConfig
 import com.reosha.player.ui.theme.RoleWeight
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-private val RoleCardShape = RoundedCornerShape(20.dp)
+private val RoleCardShape by squarable { RoundedCornerShape(20.dp) }
 private val RoleCardBorder = Color.White.copy(alpha = 0.05f)
-private val DropdownShape = RoundedCornerShape(10.dp)
+private val DropdownShape by squarable { RoundedCornerShape(10.dp) }
 private val DropdownFill = Color(0xFF232327)
 private val DropdownBorder = Color.White.copy(alpha = 0.07f)
-private val StyleChipShape = RoundedCornerShape(8.dp)
+private val StyleChipShape by squarable { RoundedCornerShape(8.dp) }
 private val StyleChipActiveFill = Color(0xFFE6E6E8)
 private val StyleChipActiveInk = Color(0xFF0B0B0C)
 private val StyleChipIdleFill = Color(0xFF232327)

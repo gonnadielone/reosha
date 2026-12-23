@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
+import com.reosha.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -28,7 +29,7 @@ data class DeviceSong(
     val onSdCard: Boolean = false,
 )
 
-/** finds the music already on the phone and any mounted memory card, once the user lets reosha read its storage */
+/** finds the music already on the phone and any mounted memory card, once the user lets mochy read its storage */
 object DeviceMusicScanner {
     /** android 13 split audio out of the general storage permission */
     val permission: String
@@ -65,8 +66,7 @@ object DeviceMusicScanner {
             MediaStore.Audio.Media.DISPLAY_NAME,
             MediaStore.Audio.Media.MIME_TYPE,
         )
-        // MediaStore often leaves IS_MUSIC=0 on FLAC/Opus/WAV files copied onto SD cards outside /Music;
-        // accept tracks marked music OR non-alert audio >= 15 seconds so SD card libraries are never hidden
+        // media store often leaves is music at 0 on flac, opus and wav files copied onto sd cards outside the music folder, so accept tracks marked music or non alert audio of 15 seconds or more so sd card libraries are never hidden
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR (" +
             "${MediaStore.Audio.Media.DURATION} >= 15000 AND " +
             "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
@@ -105,7 +105,7 @@ object DeviceMusicScanner {
                         if (externalUri in seenUris || !seenUris.add(uri.toString())) continue
                         songs += DeviceSong(
                             uri = uri,
-                            title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: "Unknown song",
+                            title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sweep2_unknown_song),
                             // android writes "<unknown>" when a file has no artist tag
                             artist = cursor.getString(artistColumn)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING },
                             durationMs = cursor.getLong(durationColumn),

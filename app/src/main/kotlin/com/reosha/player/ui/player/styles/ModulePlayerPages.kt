@@ -1,10 +1,12 @@
-// a module player's own lyrics page and queue page, opened in place of reosha's and made of player blocks like the player itself (docs/wiki, your own pages)
+// a module player's own lyrics page and queue page, opened in place of mochy's and made of player blocks like the player itself (docs/wiki, your own pages)
 
 package com.reosha.player.ui.player.styles
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,13 +30,15 @@ import com.reosha.player.modules.skin.ActiveSkin
 import com.reosha.player.modules.skin.ModuleStyle
 import com.reosha.player.modules.skin.SkinBackground
 import com.reosha.player.modules.skin.SkinPlayer
+import com.reosha.player.ui.theme.LookTheme
+import com.reosha.player.ui.theme.applyLookTransition
 import com.reosha.player.ui.utils.stableStatusBarsPadding
 
 /** whether the module player on now asks for the white bar at the top of the player to go */
 internal fun moduleHidesHandle(playerStyle: PlayerStyle): Boolean =
     playerStyle == PlayerStyle.MODULE && ActiveSkin.style?.player?.handle == false
 
-/** the lyrics page over a style: the module player's own when it brings one, reosha's otherwise */
+/** the lyrics page over a style: the module player's own when it brings one, mochy's otherwise */
 @Composable
 internal fun StyleOrModuleLyricsPage(
     open: Boolean,
@@ -54,7 +58,7 @@ internal fun StyleOrModuleLyricsPage(
     }
 }
 
-/** the queue page over a style: the module player's own when it brings one, reosha's otherwise */
+/** the queue page over a style: the module player's own when it brings one, mochy's otherwise */
 @Composable
 internal fun StyleOrModuleQueuePage(
     open: Boolean,
@@ -85,16 +89,23 @@ private fun ModulePlayerPage(
 ) {
     val shown = remember { Animatable(0f) }
     LaunchedEffect(open) {
-        shown.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.86f, stiffness = if (open) 260f else 420f))
+        if (LookTheme.flickerMotion) {
+            shown.animateTo(if (open) 1f else 0f, tween(if (open) 320 else 200, easing = LinearEasing))
+        } else {
+            shown.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.86f, stiffness = if (open) 260f else 420f))
+        }
     }
-    BackHandler(enabled = open, onBack = onClose)
+    // composed only while the page is up so it registers after the sheet's own back handler and wins over it and back closes the page to the cover first, always composed with enabled set to open it kept the place it took when the player first composed and once the sheet had been collapsed and opened again the sheet's handler came later and collapsed the player instead
+    if (open) BackHandler(onBack = onClose)
     // a page that lets the player show through (a tones background) never covers it, so the player keeps drawing
     val opaque = page.background != SkinBackground.Tones
     val currentOnCovered by rememberUpdatedState(onCoveredChange)
     LaunchedEffect(opaque) {
         snapshotFlow { opaque && shown.value >= 0.999f }.collect { currentOnCovered(it) }
     }
-    if (!open && shown.value < 0.001f) return
+    // derived visibility flag stops close animations from recomposing the whole module page at 120 hz
+    val visible by remember(open) { androidx.compose.runtime.derivedStateOf { open || shown.value >= 0.001f } }
+    if (!visible) return
 
     val pageStyle = remember(style, page, name) { ModuleStyle("${style.key}#$name", style.skin, page, style.name, style.sub, style.values) }
     val pageActions = remember(actions, onClose) { actions.closingWith(onClose) }
@@ -106,8 +117,12 @@ private fun ModulePlayerPage(
             .fillMaxSize()
             .graphicsLayer {
                 val p = shown.value.coerceIn(0f, 1f)
-                alpha = p
-                translationY = (1f - p) * 48.dp.toPx()
+                if (LookTheme.flickerMotion) {
+                    applyLookTransition(p)
+                } else {
+                    alpha = p
+                    translationY = (1f - p) * 48.dp.toPx()
+                }
                 // each draw fades on its own instead of the whole page going through one buffer
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             },

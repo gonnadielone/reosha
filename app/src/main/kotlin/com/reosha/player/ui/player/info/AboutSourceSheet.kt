@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -43,6 +41,8 @@ import com.reosha.player.ui.player.menu.MenuRowSurface
 import com.reosha.player.ui.player.menu.MenuSheetSurface
 import com.reosha.player.ui.screens.setup.onboarding.ProviderSquircle
 import com.reosha.player.ui.component.RemoteFocus
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 /** picks where "about" reads from; each row previews what that source says, so the choice is an easy one */
 @Composable

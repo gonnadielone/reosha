@@ -9,7 +9,7 @@ import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 
-// a song's details written into its exported file, so other players and reosha's own import know what it is
+// a song's details written into its exported file, so other players and mochy's own import know what it is
 internal class ExportTags(
     val title: String,
     val artist: String?,
@@ -18,6 +18,8 @@ internal class ExportTags(
     val year: Int?,
     val lyrics: String?,
     val cover: ExportCover?,
+    // the song's id in mochy, so a file moved to local can be told apart from a new one
+    val mochyId: String? = null,
 )
 
 internal class ExportCover(val jpeg: ByteArray, val width: Int, val height: Int)
@@ -133,9 +135,10 @@ internal object ExportTagWriter {
             tags.year?.let { add("DATE=$it") }
             tags.lyrics?.let { add("LYRICS=$it") }
             tags.cover?.let { add("METADATA_BLOCK_PICTURE=" + Base64.encodeToString(flacPicture(it), Base64.NO_WRAP)) }
+            tags.mochyId?.let { add("MOCHY_ID=$it") }
         }
         val out = ByteArrayOutputStream()
-        val vendor = "Reosha".toByteArray(Charsets.UTF_8)
+        val vendor = "Mochy".toByteArray(Charsets.UTF_8)
         out.le32(vendor.size)
         out.write(vendor)
         out.le32(fields.size)

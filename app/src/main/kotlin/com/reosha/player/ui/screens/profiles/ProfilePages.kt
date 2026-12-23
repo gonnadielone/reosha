@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -58,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reosha.player.R
 import com.reosha.player.profiles.LockCheck
-import com.reosha.player.profiles.ReoshaProfile
+import com.reosha.player.profiles.MochyProfile
 import com.reosha.player.profiles.ProfileActions
 import com.reosha.player.profiles.ProfileLock
 import com.reosha.player.ui.component.CodeBoxes
@@ -69,16 +68,14 @@ import com.reosha.player.ui.screens.setup.onboarding.Onb
 import com.reosha.player.ui.screens.setup.onboarding.OnbButton
 import com.reosha.player.ui.screens.setup.onboarding.OnbError
 import com.reosha.player.ui.screens.setup.onboarding.OnbTextField
+import com.reosha.player.ui.theme.CircleShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** what a new profile is made of, from the create page */
 internal data class NewProfile(val name: String, val photo: Uri?, val passcode: String?)
 
-/**
- * "Create a new profile": a picture, a name and an optional passcode. [top] is the room the sheet's
- * handle takes. Once [busy], the app is getting ready to restart into the new profile.
- */
+// create a new profile with a picture, a name and an optional passcode, top is the room the sheet's handle takes and once busy the app is getting ready to restart into the new profile
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CreateProfilePage(
@@ -221,13 +218,10 @@ internal fun CreateProfilePage(
     }
 }
 
-/**
- * "Forgot passcode?": the backup question, and the right answer takes the passcode off so they can
- * get in and set a new one. It shares the passcode's wrong-try wait.
- */
+// forgot passcode, the backup question and the right answer takes the passcode off so they can get in and set a new one, it shares the passcode's wrong try wait
 @Composable
 internal fun ForgotPasscodePage(
-    profile: ReoshaProfile,
+    profile: MochyProfile,
     top: Dp,
     onAnswered: () -> Unit,
     modifier: Modifier = Modifier,
@@ -286,7 +280,7 @@ internal fun ForgotPasscodePage(
 
 /** "Delete them?": a profile with a passcode needs it typed in to go, the rest just a tap on delete */
 @Composable
-internal fun DeletePage(profile: ReoshaProfile, isLast: Boolean, onCancel: () -> Unit, onConfirmed: () -> Unit) {
+internal fun DeletePage(profile: MochyProfile, isLast: Boolean, onCancel: () -> Unit, onConfirmed: () -> Unit) {
     var confirmed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         ProfileCircle(profile, size = 60.dp)

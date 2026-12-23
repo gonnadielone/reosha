@@ -5,7 +5,7 @@ package com.reosha.player.extensions
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
-import com.music.innertube.models.SongItem
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.db.entities.Song
 import com.reosha.player.importer.LocalArtwork
 import com.reosha.player.models.MediaMetadata
@@ -25,7 +25,7 @@ fun Song.toMediaItem() = MediaItem.Builder()
             .setTitle(song.title)
             .setSubtitle(artists.joinToString { it.name })
             .setArtist(artists.joinToString { it.name })
-            // a local cover goes out as a link android auto and widgets can open, not a file inside reosha's own folder
+            // a local cover goes out as a link android auto and widgets can open, not a file inside mochy's own folder
             .setArtworkUri(LocalArtwork.shareableUri(song.thumbnailUrl))
             .setAlbumTitle(song.albumName)
             .setAlbumArtist(artists.firstOrNull()?.name)
@@ -70,12 +70,8 @@ private fun MediaMetadata.buildMediaItem() = MediaItem.Builder()
     )
     .build()
 
-/**
- * Flags a song the infinite queue lined up on its own (the queue's "Autoplay" section), as
- * opposed to one the user queued. Kept in the media metadata extras so it travels with the item
- * through the player's timeline.
- */
-private const val AutoplayExtra = "reosha.autoplay"
+// flags a song the infinite queue lined up on its own, the queue's autoplay section, as opposed to one the user queued, kept in the media metadata extras so it travels with the item through the player's timeline
+private const val AutoplayExtra = "mochy.autoplay"
 
 val MediaItem.isAutoplay: Boolean
     get() = mediaMetadata.extras?.getBoolean(AutoplayExtra, false) == true
@@ -88,12 +84,8 @@ fun MediaItem.withAutoplay(autoplay: Boolean): MediaItem {
         .build()
 }
 
-/**
- * Flags a song the user queued by hand ("Add to Queue" / "Play next"), as opposed to one that
- * came with the queue they started or one Autoplay lined up. These are the queue's "Next in Queue"
- * songs: they play ahead of everything else, and starting another song doesn't drop them.
- */
-private const val ManualQueueExtra = "reosha.manualqueue"
+// flags a song the user queued by hand with add to queue or play next, as opposed to one that came with the queue they started or one autoplay lined up, these are the queue's next in queue songs which play ahead of everything else and starting another song doesn't drop them
+private const val ManualQueueExtra = "mochy.manualqueue"
 
 val MediaItem.isManualQueued: Boolean
     get() = mediaMetadata.extras?.getBoolean(ManualQueueExtra, false) == true

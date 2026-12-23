@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,8 +46,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.LocalDatabase
 import com.reosha.player.R
 import com.reosha.player.songedit.SongEditSaver
@@ -61,7 +59,9 @@ import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.SheetPillButton
 import com.reosha.player.ui.component.SheetSearchField
 import com.reosha.player.ui.player.menu.MenuRowSurface
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.makeTimeString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -71,7 +71,7 @@ import com.reosha.player.ui.component.sheetHandleRoom
 
 private const val SearchSettleMs = 400L
 
-// what the song's video should be: whatever reosha finds, none at all, or one picked here
+// what the song's video should be: whatever mochy finds, none at all, or one picked here
 internal sealed interface VideoChoice {
     data object Auto : VideoChoice
     data object None : VideoChoice
@@ -94,10 +94,7 @@ private class VideoPickState(
     var busy by mutableStateOf(false)
 }
 
-/**
- * Reuses the YouTube video search & selector sheet inside any [PopupSheetState] (such as Song Share's dialog)
- * without touching the song's saved video override. [onPick] runs while the sheet is locked; return true to close.
- */
+// reuses the youtube video search and selector sheet inside any popup sheet state like song share's dialog without touching the song's saved video override, on pick runs while the sheet is locked and returning true closes it
 internal fun PopupSheetState.showYouTubeVideoPicker(
     initialQuery: String,
     currentVideoId: String? = null,
@@ -212,7 +209,7 @@ private fun VideoPickerContent(state: VideoPickState) {
         delay(SearchSettleMs)
         state.searching = true
         val found = withContext(Dispatchers.IO) {
-            YouTube.search(text, YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
+            CatalogBackend.search(text, com.reosha.player.module.catalog.SearchFilter.FILTER_VIDEO).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
         }
         state.results.clear()
         state.results.addAll(found)

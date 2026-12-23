@@ -1,4 +1,4 @@
-// a lyrics module as one of reosha's lyrics sources, the module registry only hands these out while the module is on
+// a lyrics module as one of mochy's lyrics sources, the module registry only hands these out while the module is on
 
 package com.reosha.player.lyrics
 

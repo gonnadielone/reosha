@@ -1,11 +1,20 @@
 package com.reosha.player.importer.account
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.reosha.player.App
+import com.reosha.player.R
 import com.reosha.player.importer.ImportedTrack
 import com.reosha.player.importer.obj
 import com.reosha.player.importer.string
+import com.reosha.player.importer.toImportedTrack
+import com.reosha.player.module.AccountState
+import com.reosha.player.module.IntegrationPlaylist
+import com.reosha.player.module.ServiceIntegrationModule
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 enum class AccountService(
     val route: String,
@@ -40,7 +49,9 @@ enum class AccountService(
     APPLE_MUSIC(
         route = "apple_music",
         label = "Apple Music",
-        loginUrl = "https://music.apple.com/us/library/playlists",
+        // Start on the public player. Library routes require an existing session.
+        loginUrl = "https://music.apple.com/",
+        desktopSite = true,
         webOrigins = listOf("https://music.apple.com", "https://idmsa.apple.com", "https://authorize.music.apple.com", "https://www.apple.com"),
         playerOrigins = setOf("https://music.apple.com"),
         apiHosts = setOf("apple.com"),
@@ -50,7 +61,7 @@ enum class AccountService(
         label = "Tidal",
         loginUrl = "https://listen.tidal.com/login",
         webOrigins = listOf("https://listen.tidal.com", "https://login.tidal.com", "https://tidal.com"),
-        playerOrigins = setOf("https://listen.tidal.com"),
+        playerOrigins = setOf("https://listen.tidal.com", "https://tidal.com"),
         apiHosts = setOf("tidal.com"),
         desktopSite = true,
     ),
@@ -89,13 +100,17 @@ internal fun List<RemotePlaylist>.named(name: String): RemotePlaylist? {
 // a signed-in account's library, read on demand
 interface AccountLibrary {
     val accountName: String?
-    // the account's own picture, to start the reosha profile from
+    // the account's own picture, to start the mochy profile from
     val accountPhotoUrl: String? get() = null
     suspend fun playlists(): List<RemotePlaylist>
     suspend fun tracks(playlist: RemotePlaylist): List<ImportedTrack>
 }
 
 class AccountImportException(message: String, val signedOut: Boolean = false) : Exception(message)
+
+/** localized wording without needing an Android app in plain JVM tests */
+internal fun accountString(@StringRes id: Int, fallback: String, vararg args: Any): String =
+    runCatching { App.string(id, *args) }.getOrDefault(fallback)
 
 // the service asked us to slow down or wait for more page data before trying again
 class AccountRetryLater(val seconds: Long) : Exception()
@@ -105,10 +120,10 @@ internal const val DESKTOP_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 
 // pseudo header carrying a captured spotify pathfinder query as json
-const val WEB_PLAYER_QUERY_HEADER = "reosha-web-player-query"
+const val WEB_PLAYER_QUERY_HEADER = "mochy-web-player-query"
 
 // pseudo header carrying spotify's /api/token or page session json so we know if a token is real or anonymous
-const val SPOTIFY_TOKEN_HEADER = "reosha-spotify-token"
+const val SPOTIFY_TOKEN_HEADER = "mochy-spotify-token"
 
 // one query the web player was seen making or that was extracted from its script bundle
 class WebPlayerQuery(
@@ -314,5 +329,67 @@ class CapturedCredentials {
 
 // turns captured credentials into a library once they belong to a signed-in account
 interface AccountConnector {
-    suspend fun connect(credentials: CapturedCredentials): AccountLibrary?
+    suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary?
+}
+
+/** adapts an already signed-in ServiceIntegrationModule so account imports and re-syncs work without re-prompting WebView */
+internal class ServiceIntegrationAccountLibrary(
+    private val module: ServiceIntegrationModule,
+    override val accountName: String?,
+    override val accountPhotoUrl: String?,
+) : AccountLibrary {
+    private val playlistCache = ConcurrentHashMap<String, IntegrationPlaylist>()
+
+    override suspend fun playlists(): List<RemotePlaylist> {
+        val list = module.playlists(limit = 500)
+        playlistCache.clear()
+        return list.map { p ->
+            playlistCache[p.id] = p
+            RemotePlaylist(
+                id = p.id,
+                name = p.name,
+                trackCount = p.trackCount,
+                subtitle = when {
+                    p.isLiked -> accountString(R.string.msg_imports_as_liked_songs, "Imports as Liked songs")
+                    p.isLibrary -> p.description ?: accountString(
+                        R.string.msg_apple_library_songs_subtitle,
+                        "Every song in your library, into Library → Songs",
+                    )
+                    else -> p.ownerName?.takeIf { it.isNotBlank() }?.let {
+                        accountString(R.string.final_account_by_owner, "by $it", it)
+                    }
+                },
+                isLiked = p.isLiked,
+                isLibrary = p.isLibrary,
+                coverUrl = p.artworkUrl,
+            )
+        }
+    }
+
+    override suspend fun tracks(playlist: RemotePlaylist): List<ImportedTrack> {
+        val target = playlistCache[playlist.id] ?: IntegrationPlaylist(
+            id = playlist.id,
+            name = playlist.name,
+            trackCount = playlist.trackCount,
+            artworkUrl = playlist.coverUrl,
+            isLiked = playlist.isLiked,
+            isLibrary = playlist.isLibrary,
+        )
+        return module.playlistTracks(target).map { it.toImportedTrack() }
+    }
+
+    companion object {
+        suspend fun fromModule(module: ServiceIntegrationModule?): AccountLibrary? {
+            if (module == null) return null
+            if (module.accountState() !is AccountState.SignedIn) return null
+            val verified = runCatching { module.verifyAccount() }.getOrNull() ?: return null
+            if (verified !is AccountState.SignedIn) return null
+            val profile = module.profile()
+            return ServiceIntegrationAccountLibrary(
+                module = module,
+                accountName = profile?.displayName ?: verified.label,
+                accountPhotoUrl = profile?.avatarUrl,
+            )
+        }
+    }
 }

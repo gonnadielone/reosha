@@ -33,7 +33,7 @@ object LocalFileNames {
 
     // "01 - ", "01. ", "1) " or a zero-padded "01 " in front of a ripped album's song
     private val TrackNumber = Regex("^(?:\\d{1,3}\\s*[.)_-]\\s*|0\\d\\s+)(?=\\S)")
-    private val ArtistSeparator = Regex("\\s+[-–—]\\s+")
+    private val ArtistSeparator = Regex("\\s+[-\u2013\u2014]\\s+")
     private val Spaces = Regex("\\s+")
 
     fun kind(name: String, mime: String? = null): Kind {
@@ -52,7 +52,7 @@ object LocalFileNames {
         return mime?.lowercase() !in UnplayableMimeTypes
     }
 
-    // "night drive.mp3" for any file reosha can open; null when nothing better than an id is known
+    // "night drive.mp3" for any file mochy can open; null when nothing better than an id is known
     fun of(context: Context, uri: Uri): String? {
         if (uri.scheme == "file") return uri.path?.let { File(it).name }
         val queried = runCatching {
@@ -68,7 +68,7 @@ object LocalFileNames {
     fun withoutExtension(name: String): String =
         if (kind(name) != Kind.Other) name.substringBeforeLast('.') else name
 
-    // "MILI - Not My Paradiso" as MILI and Not My Paradiso, the way reosha's export and most rips name songs
+    // "MILI - Not My Paradiso" as MILI and Not My Paradiso, the way mochy's export and most rips name songs
     fun guess(fileName: String): Guess {
         var base = withoutExtension(fileName).trim()
         // names downloaded from chats often swap every space for an underscore

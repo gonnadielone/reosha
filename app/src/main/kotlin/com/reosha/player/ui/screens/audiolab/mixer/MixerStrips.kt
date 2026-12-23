@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +57,9 @@ import com.reosha.player.eq.mixer.MixerNative
 import com.reosha.player.eq.mixer.MixerState
 import com.reosha.player.eq.mixer.MixerStore
 import com.reosha.player.ui.screens.audiolab.LabColors
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos

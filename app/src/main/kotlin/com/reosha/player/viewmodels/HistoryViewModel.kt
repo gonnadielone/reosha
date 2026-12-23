@@ -5,12 +5,15 @@ package com.reosha.player.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.pages.HistoryPage
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.HistoryPage
 import com.reosha.player.constants.HideVideoSongsKey
 import com.reosha.player.constants.HistorySource
+import com.reosha.player.constants.YtPullHistoryKey
 import com.reosha.player.db.MusicDatabase
+import com.reosha.player.utils.SyncUtils
 import com.reosha.player.utils.dataStore
+import com.reosha.player.utils.get
 import com.reosha.player.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,10 +37,19 @@ class HistoryViewModel
 constructor(
     @ApplicationContext private val context: Context,
     val database: MusicDatabase,
+    private val syncUtils: SyncUtils,
 ) : ViewModel() {
     var historySource = MutableStateFlow(HistorySource.LOCAL)
 
     val historyPage = MutableStateFlow<HistoryPage?>(null)
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (context.dataStore.get(YtPullHistoryKey, true) && syncUtils.hasYouTubeAccount()) {
+                syncUtils.syncHistory()
+            }
+        }
+    }
 
     val events =
         context.dataStore.data
@@ -60,13 +72,10 @@ constructor(
             // null until the first read, so a page can tell loading from never played
             }.flowOn(Dispatchers.Default).stateIn<Map<LocalDate, List<com.reosha.player.db.entities.EventWithSong>>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    init {
-        fetchRemoteHistory()
-    }
-
+    // only fetch remote YouTube history on demand; HistoryScreen reads local synced events directly
     fun fetchRemoteHistory() {
         viewModelScope.launch(Dispatchers.IO) {
-            YouTube.musicHistory().onSuccess {
+            CatalogBackend.musicHistory().onSuccess {
                 historyPage.value = it
             }.onFailure {
                 reportException(it)

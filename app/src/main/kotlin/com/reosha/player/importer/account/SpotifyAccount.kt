@@ -1,5 +1,8 @@
 package com.reosha.player.importer.account
 
+import android.content.Context
+import com.reosha.player.R
+import com.reosha.player.backend.ServiceIntegrationBackend
 import com.reosha.player.importer.ImportedTrack
 import com.reosha.player.importer.LinkImporter
 import com.reosha.player.importer.array
@@ -8,6 +11,7 @@ import com.reosha.player.importer.long
 import com.reosha.player.importer.obj
 import com.reosha.player.importer.path
 import com.reosha.player.importer.string
+import com.reosha.player.module.ServiceIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
@@ -32,8 +36,14 @@ private const val LOG_TAG = "SpotifyImport"
 object SpotifyConnector : AccountConnector {
     private const val WEB_API_AFTER_MS = 12_000L
 
-    override suspend fun connect(credentials: CapturedCredentials): AccountLibrary? {
+    /** reuses an already signed-in Spotify module session so imports don't prompt WebView again */
+    suspend fun fromExistingModule(): AccountLibrary? =
+        ServiceIntegrationAccountLibrary.fromModule(ServiceIntegrationBackend.module(ServiceIds.SPOTIFY))
+
+    @Suppress("UNUSED_PARAMETER")
+    override suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary? {
         SpotifyWebPlayer.connect(credentials)?.let { return it }
+
         val newest = credentials.newestBearer("spotify.com") ?: return null
         val waited = credentials.bearerAgeMs(newest)
         if (waited < WEB_API_AFTER_MS) {
@@ -83,7 +93,12 @@ private class SpotifyLibrary(
         val likedTotal = runCatching {
             AccountHttp.getJson("$API/me/tracks?limit=1", headers, SERVICE)?.long("total")?.toInt()
         }.getOrNull()
-        result += RemotePlaylist(LIKED_ID, "Liked Songs", likedTotal, isLiked = true)
+        result += RemotePlaylist(
+            LIKED_ID,
+            accountString(R.string.final_account_liked_songs, "Liked Songs"),
+            likedTotal,
+            isLiked = true,
+        )
 
         var next: String? = "$API/me/playlists?limit=50"
         var pages = 0
@@ -96,9 +111,11 @@ private class SpotifyLibrary(
                 val count = (playlist["tracks"].obj() ?: playlist["items"].obj())?.long("total")?.toInt()
                 result += RemotePlaylist(
                     id = id,
-                    name = playlist.string("name") ?: "Untitled playlist",
+                    name = playlist.string("name") ?: accountString(R.string.msg_untitled_playlist, "Untitled playlist"),
                     trackCount = count,
-                    subtitle = playlist["owner"].obj()?.string("display_name")?.let { "by $it" },
+                    subtitle = playlist["owner"].obj()?.string("display_name")?.let {
+                        accountString(R.string.final_account_by_owner, "by $it", it)
+                    },
                     coverUrl = largestImage(playlist["images"].array()),
                 )
             }
@@ -143,6 +160,7 @@ private class SpotifyLibrary(
                     durationMs = track.long("duration_ms"),
                     addedAtMs = dateMs(entry.string("added_at")),
                     sourceId = track.string("id")?.let { "spotify:track:$it" },
+                    isrc = track["external_ids"].obj()?.string("isrc"),
                 )
             }
             next = page.string("next")?.takeIf { it.startsWith(API) }
@@ -428,7 +446,9 @@ internal object SpotifyWebPlayer {
                             id = playlistId,
                             name = name,
                             trackCount = (element.path("content").obj() ?: element.path("tracks").obj())?.long("totalCount")?.toInt(),
-                            subtitle = owner?.let { "by $it" },
+                            subtitle = owner?.let {
+                                accountString(R.string.final_account_by_owner, "by $it", it)
+                            },
                             coverUrl = cover,
                         )
                     }
@@ -596,7 +616,9 @@ private class WebPlayerClient(
                     // a GraphQL error comes back as 200 with "errors" and no data
                     AccountHttp.parse(response.body)?.takeIf { it["data"].obj() != null }?.let { return it }
                     Timber.tag(LOG_TAG).w("%s answered without data: %s", query.name, response.body.take(300))
-                    throw AccountImportException("Spotify sent something we couldn't read.")
+                    throw AccountImportException(
+                        accountString(R.string.s3_account_unreadable, "Spotify sent something we couldn't read.", SERVICE),
+                    )
                 }
                 response.status == 429 || response.status == 502 || response.status == 503 -> {
                     val waitSeconds = (response.retryAfterSeconds ?: (2L shl attempt)).coerceIn(1, 30)
@@ -609,15 +631,27 @@ private class WebPlayerClient(
                         refreshedClientToken = true
                         if (SpotifyWebPlayer.ensureClientToken(credentials) != null) return@repeat
                     }
-                    throw AccountImportException("Spotify signed you out. Sign in again.", signedOut = true)
+                    throw AccountImportException(
+                        accountString(R.string.s3_account_signed_out, "Spotify signed you out. Sign in again.", SERVICE),
+                        signedOut = true,
+                    )
                 }
                 else -> {
                     Timber.tag(LOG_TAG).w("%s answered %d: %s", query.name, response.status, response.body.take(300))
-                    throw AccountImportException("Spotify answered with an error (${response.status}).")
+                    throw AccountImportException(
+                        accountString(
+                            R.string.s3_account_error,
+                            "Spotify answered with an error (${response.status}).",
+                            SERVICE,
+                            response.status,
+                        ),
+                    )
                 }
             }
         }
-        throw AccountImportException("Spotify is busy right now. Try again in a minute.")
+        throw AccountImportException(
+            accountString(R.string.s3_account_busy, "Spotify is busy right now. Try again in a minute.", SERVICE),
+        )
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -664,7 +698,14 @@ private class SpotifyWebPlayerLibrary(
             offset += list?.size ?: SpotifyWebPlayer.pageSize(query)
         }
         Timber.tag(LOG_TAG).d("library: %d playlists, %s liked songs", playlists.size, liked.value)
-        return listOf(RemotePlaylist(LIKED_ID, "Liked Songs", liked.value, isLiked = true)) + playlists.values
+        return listOf(
+            RemotePlaylist(
+                LIKED_ID,
+                accountString(R.string.final_account_liked_songs, "Liked Songs"),
+                liked.value,
+                isLiked = true,
+            ),
+        ) + playlists.values
     }
 
     override suspend fun tracks(playlist: RemotePlaylist): List<ImportedTrack> {
@@ -708,7 +749,14 @@ private class SpotifyWebPlayerLibrary(
                 return embedTracks
             }
         }
-        throw lastError ?: AccountImportException("Couldn't read \"${playlist.name}\" from Spotify.")
+        throw lastError ?: AccountImportException(
+            accountString(
+                R.string.final_account_couldnt_read_playlist_from,
+                "Couldn't read \"${playlist.name}\" from Spotify.",
+                playlist.name,
+                SERVICE,
+            ),
+        )
     }
 
     private suspend fun readTracksWithPathfinder(query: WebPlayerQuery, playlist: RemotePlaylist): List<ImportedTrack> {

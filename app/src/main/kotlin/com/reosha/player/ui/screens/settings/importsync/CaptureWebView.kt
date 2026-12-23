@@ -34,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -46,7 +49,7 @@ import timber.log.Timber
 import java.util.concurrent.atomic.AtomicReference
 
 // the page-side name of CaptureBridge, scripts the app runs in the page report through it too
-internal const val BRIDGE_NAME = "ReoshaCapture"
+internal const val BRIDGE_NAME = "MochyCapture"
 
 // headers the web players send with their session: the token itself and spotify's client details
 private val SESSION_HEADERS = setOf("authorization", "media-user-token", "client-token", "app-platform", "spotify-app-version")
@@ -54,9 +57,9 @@ private val SESSION_HEADERS = setOf("authorization", "media-user-token", "client
 // wraps fetch and xhr so session headers, spotify token responses and pathfinder queries reach the app
 private val HOOK_JS = """
 (function() {
-  if (window.__reoshaHooked) return;
-  window.__reoshaHooked = true;
-  window.__reoshaQueries = window.__reoshaQueries || {};
+  if (window.__mochyHooked) return;
+  window.__mochyHooked = true;
+  window.__mochyQueries = window.__mochyQueries || {};
   var wanted = { 'authorization': 1, 'media-user-token': 1, 'client-token': 1, 'app-platform': 1, 'spotify-app-version': 1 };
   var seen = {};
   var seenCount = 0;
@@ -118,7 +121,7 @@ private val HOOK_JS = """
         post = false;
       }
       if (!name || !hash) return;
-      window.__reoshaQueries[name] = 1;
+      window.__mochyQueries[name] = 1;
       address.search = '';
       var key = 'query|' + name + '|' + hash;
       if (seen[key]) return;
@@ -178,21 +181,21 @@ private val HOOK_JS = """
     var originalOpen = XMLHttpRequest.prototype.open;
     var originalSet = XMLHttpRequest.prototype.setRequestHeader;
     XMLHttpRequest.prototype.open = function(method, url) {
-      try { this.__reoshaUrl = url; } catch (e) {}
+      try { this.__mochyUrl = url; } catch (e) {}
       return originalOpen.apply(this, arguments);
     };
     XMLHttpRequest.prototype.setRequestHeader = function(name, value) {
-      report(name, value, this.__reoshaUrl);
+      report(name, value, this.__mochyUrl);
       return originalSet.apply(this, arguments);
     };
     var originalSend = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.send = function(body) {
       var xhr = this;
-      reportQuery(xhr.__reoshaUrl, body);
-      if (isInterestingResponse(xhr.__reoshaUrl)) {
+      reportQuery(xhr.__mochyUrl, body);
+      if (isInterestingResponse(xhr.__mochyUrl)) {
         try {
           xhr.addEventListener('load', function() {
-            try { reportTokenResponse(xhr.__reoshaUrl, xhr.responseText); } catch (e) {}
+            try { reportTokenResponse(xhr.__mochyUrl, xhr.responseText); } catch (e) {}
           });
         } catch (e) {}
       }
@@ -259,6 +262,8 @@ fun CaptureWebContent(
     }
     val documentStartSupported = remember { WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) }
 
+    var failedPage by remember { mutableStateOf<WebView?>(null) }
+
     fun WebView.configure(isPopup: Boolean) {
         // match_parent params keep spotify's sign-in page from laying out at zero height
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -276,13 +281,14 @@ fun CaptureWebContent(
         settings.setSupportMultipleWindows(true)
         settings.useWideViewPort = true
         // zoom-to-fit only suits desktop sites, on a phone site one oversized hidden element shrank the page out of sight
-        settings.loadWithOverviewMode = desktopSite
+        val desktop = desktopSite && !(isPopup && startUrl == com.reosha.player.importer.account.AccountService.APPLE_MUSIC.loginUrl)
+        settings.loadWithOverviewMode = desktop
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
         val mobileUa = chromeUserAgent(settings.userAgentString)
         tag = mobileUa
-        settings.userAgentString = if (desktopSite) DESKTOP_USER_AGENT else mobileUa
+        settings.userAgentString = if (desktop) DESKTOP_USER_AGENT else mobileUa
         disableForcedDarkening()
         hideAppIdentity()
         CookieManager.getInstance().setAcceptCookie(true)
@@ -300,11 +306,12 @@ fun CaptureWebContent(
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                if (failedPage === view) failedPage = null
                 if (!isPopup) {
                     currentMainUrl.set(url)
                     currentOnLoadingChange(true)
-                    url?.let(currentOnUrlChange)
                 }
+                if (view === (popupWebView ?: mainWebView)) url?.let(currentOnUrlChange)
                 // without document-start scripts, hook as early as we can so later requests still count
                 if (!documentStartSupported && isPlayerPage(url, playerOrigins)) view.evaluateJavascript(HOOK_JS, null)
             }
@@ -313,17 +320,19 @@ fun CaptureWebContent(
                 if (!isPopup) {
                     currentMainUrl.set(url)
                     currentOnLoadingChange(false)
-                    url?.let(currentOnUrlChange)
                 }
+                if (view === (popupWebView ?: mainWebView)) url?.let(currentOnUrlChange)
                 if (isPlayerPage(url, playerOrigins)) view.evaluateJavascript(HOOK_JS, null)
-                currentOnTick(view)
+                if (view === mainWebView && popupWebView == null) currentOnTick(view)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                if (request.isForMainFrame) failedPage = view
                 if (request.isForMainFrame) Timber.tag(LOG_TAG).w("page failed: %s %s", error.errorCode, error.description)
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (request.isForMainFrame) failedPage = view
                 if (request.isForMainFrame) Timber.tag(LOG_TAG).w("page answered HTTP %s: %s", response.statusCode, request.url?.host)
             }
 
@@ -379,6 +388,8 @@ fun CaptureWebContent(
             override fun onCloseWindow(window: WebView) {
                 if (window == popupWebView) {
                     popupWebView = null
+                    mainWebView?.url?.let(currentOnUrlChange)
+                    if (failedPage === window) failedPage = null
                     destroyLater(window)
                 }
             }
@@ -392,6 +403,8 @@ fun CaptureWebContent(
             popup != null && popup.canGoBack() -> popup.goBack()
             popup != null -> {
                 popupWebView = null
+                mainWebView?.url?.let(currentOnUrlChange)
+                if (failedPage === popup) failedPage = null
                 destroyLater(popup)
             }
             main != null && main.canGoBack() -> main.goBack()
@@ -399,12 +412,15 @@ fun CaptureWebContent(
         }
     }
 
-    // single-page apps sign in without a new page load, so look again every couple of seconds
-    LaunchedEffect(mainWebView) {
+    // single-page apps sign in without a new page load, so look again while the capture screen is active
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(mainWebView, lifecycle) {
         val view = mainWebView ?: return@LaunchedEffect
-        while (true) {
-            delay(2000)
-            currentOnTick(view)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(2000)
+                if (view === mainWebView && popupWebView == null) currentOnTick(view)
+            }
         }
     }
 
@@ -439,6 +455,14 @@ fun CaptureWebContent(
                         .background(Color.White),
                     factory = { popup },
                 )
+            }
+        }
+        failedPage?.takeIf { it === (popupWebView ?: mainWebView) }?.let { page ->
+            androidx.compose.material3.Button(
+                modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
+                onClick = { failedPage = null; page.reload() },
+            ) {
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.aa_try_again))
             }
         }
     }

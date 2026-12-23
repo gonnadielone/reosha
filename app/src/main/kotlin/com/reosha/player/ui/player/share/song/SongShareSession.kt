@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import com.reosha.player.constants.LyricsMotionStyle
+import com.reosha.player.backend.ServiceLinkResolver
 import com.reosha.player.lyrics.LyricsEntry
 import com.reosha.player.models.MediaMetadata
 import com.reosha.player.ui.player.LineReading
@@ -117,8 +118,9 @@ internal data class ShareLyricsLook(
 internal class SongShareSession(val song: MediaMetadata) {
     val share = ShareSong(song.title, song.artists.joinToString { it.name }, song.thumbnailUrl)
 
-    // youtube music by default; a song that only lives on this phone has no link to give
-    val link: String? = if (song.localUri != null || song.id.startsWith("LOCAL_")) null else "https://music.youtube.com/watch?v=${song.id}"
+    // starts with YouTube Music fallback and upgrades asynchronously to Spotify / Apple Music when preferred
+    var link by mutableStateOf<String?>(ServiceLinkResolver.youtubeFallback(song))
+    var linkProvider by mutableStateOf<String?>(null)
 
     val durationMs: Long = song.duration.coerceAtLeast(0) * 1000L
 
@@ -140,7 +142,7 @@ internal class SongShareSession(val song: MediaMetadata) {
     // a page with the picture on it is up and wants the song playing under it
     var previewWanted by mutableStateOf(false)
 
-    // reosha is the app in front; leaving for instagram or anywhere else stops the song
+    // mochy is the app in front; leaving for instagram or anywhere else stops the song
     var onScreen by mutableStateOf(true)
 
     var background by mutableStateOf<SongBackground>(SongBackground.Still(ShareBackground.FromMusic))

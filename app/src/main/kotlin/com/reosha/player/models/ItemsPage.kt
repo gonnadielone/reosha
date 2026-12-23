@@ -2,9 +2,9 @@
 
 package com.reosha.player.models
 
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.CatalogItem
 
 data class ItemsPage(
-    val items: List<YTItem>,
+    val items: List<CatalogItem>,
     val continuation: String?,
 )

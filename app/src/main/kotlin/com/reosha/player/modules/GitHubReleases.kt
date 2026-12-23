@@ -1,4 +1,4 @@
-// a github project's link turned into the module zip on its newest release, the one with reoshaymodule in its file name
+// a github project's link turned into the module zip on its newest release, the one with mochyymodule in its file name
 
 package com.reosha.player.modules
 
@@ -74,7 +74,7 @@ internal object GitHubReleases {
         }
         val target = File(folder, release.asset.replace(Regex("[^A-Za-z0-9._-]"), "-"))
         return try {
-            client.newCall(Request.Builder().url(release.url).header("User-Agent", "Reosha").build()).execute().use { response ->
+            client.newCall(Request.Builder().url(release.url).header("User-Agent", "Mochy").build()).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                 copyCapped(response.body.byteStream(), target)
             }
@@ -87,14 +87,15 @@ internal object GitHubReleases {
 
     private class Asset(val name: String, val url: String, val stamp: String)
 
-    // the zips with reoshaymodule in their name; with a debug and a release one side by side, the one signed like this reosha
+    // the zips with mochyymodule in their name; with a debug and a release one side by side, the one signed like this mochy
     private fun pickAsset(release: JSONObject, preferDebug: Boolean): Asset? {
         val assets = release.optJSONArray("assets") ?: return null
         val zips = (0 until assets.length()).mapNotNull { i ->
             val asset = assets.optJSONObject(i) ?: return@mapNotNull null
             val name = asset.optString("name")
             val url = asset.optString("browser_download_url")
-            val fits = name.contains(Marker, ignoreCase = true) && name.endsWith(".zip", ignoreCase = true) &&
+            val fits = (name.endsWith(".mochypck", ignoreCase = true) ||
+                (name.contains(Marker, ignoreCase = true) && name.endsWith(".zip", ignoreCase = true))) &&
                 url.startsWith("https://") && ModuleUrlGuard.isSafeRemoteUrl(url)
             // the id and upload time change when an author swaps the file for a fixed one without a new tag
             val stamp = "${asset.optLong("id")}:${asset.optString("updated_at")}:${asset.optLong("size")}"
@@ -107,7 +108,7 @@ internal object GitHubReleases {
     private fun apiRequest(url: String) = Request.Builder()
         .url(url)
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "Reosha")
+        .header("User-Agent", "Mochy")
         .build()
 
     // a release asset can be anything, so stop reading once it's past what a module zip could ever be
@@ -125,9 +126,9 @@ internal object GitHubReleases {
         }
     }
 
-    /** what a release file's name has to have in it for reosha to take it */
-    const val Marker = "reoshaymodule"
-    private const val MaxZipBytes = 40L * 1024 * 1024
+    /** what a release file's name has to have in it for mochy to take it */
+    const val Marker = "mochyymodule"
+    private const val MaxZipBytes = 96L * 1024 * 1024
     private val Name = Regex("[A-Za-z0-9._-]{1,100}")
     private val FileViews = setOf("blob", "raw", "issues", "pulls", "actions", "wiki")
 }

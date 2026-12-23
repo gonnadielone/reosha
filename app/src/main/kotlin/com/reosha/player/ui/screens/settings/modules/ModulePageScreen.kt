@@ -12,22 +12,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +74,6 @@ import com.reosha.player.LocalPlayerConnection
 import com.reosha.player.R
 import com.reosha.player.db.entities.SpeedDialItem
 import com.reosha.player.di.ModulesEntryPoint
-import com.reosha.player.extensions.toggleRepeatMode
 import com.reosha.player.models.MediaMetadata
 import com.reosha.player.modules.ModuleEntry
 import com.reosha.player.modules.security.ModuleActionGuard
@@ -85,6 +89,7 @@ import com.reosha.player.modules.skin.StackAlign
 import com.reosha.player.playback.ExoDownloadService
 import com.reosha.player.playback.queues.YouTubeQueue
 import com.reosha.player.ui.component.BlurDirection
+import com.reosha.player.ui.utils.stableStatusBars
 import com.reosha.player.ui.component.CreatePlaylistDialog
 import com.reosha.player.ui.component.GlassPillBackground
 import com.reosha.player.ui.component.GlassState
@@ -124,9 +129,11 @@ import com.reosha.player.ui.screens.devices.rememberDevicesLink
 import com.reosha.player.ui.screens.devices.showDeviceIntegration
 import com.reosha.player.ui.screens.search.searchRoute
 import com.reosha.player.ui.screens.settings.devspace.openDevUrl
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.ModulesViewModel
-import com.music.innertube.models.WatchEndpoint
+import com.reosha.player.module.catalog.WatchEndpoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -234,7 +241,7 @@ internal fun ModulePageSheetContent(
     }
 }
 
-/** a module page's background and blocks, under reosha's title bar or on its own; a page that took one of reosha's over gets what it took over as [subject] */
+/** a module page's background and blocks, under mochy's title bar or on its own; a page that took one of mochy's over gets what it took over as [subject] */
 @Composable
 internal fun ModulePage(
     page: SkinPage,
@@ -251,6 +258,9 @@ internal fun ModulePage(
     val glass = remember(page) { if (page.frosted) GlassState() else null }
     val scale = page.size.factor(LocalConfiguration.current.screenWidthDp.toFloat(), entry.values)
     var activeSheet by remember { mutableStateOf<SheetKind?>(null) }
+    var subjectSearchOpen by remember { mutableStateOf(false) }
+    var subjectQuery by remember { mutableStateOf("") }
+    var subjectSort by remember { mutableStateOf(SubjectSort.Default) }
     val blocks = PageContext(
         entry = entry,
         skin = skin,
@@ -259,17 +269,35 @@ internal fun ModulePage(
         subject = subject,
         onOriginal = onOriginal,
         onRequestSheet = { kind -> activeSheet = kind },
+        subjectSearchOpen = subjectSearchOpen,
+        subjectQuery = subjectQuery,
+        subjectSort = subjectSort,
+        onToggleSubjectSearch = {
+            subjectSearchOpen = !subjectSearchOpen
+            if (!subjectSearchOpen) subjectQuery = ""
+        },
+        onSubjectQueryChange = { subjectQuery = it },
+        onCycleSubjectSort = {
+            subjectSort = when (subjectSort) {
+                SubjectSort.Default -> SubjectSort.Title
+                SubjectSort.Title -> SubjectSort.Artist
+                SubjectSort.Artist -> SubjectSort.Default
+            }
+        },
+        edgeToEdge = page.edgeToEdge,
     )
     val connection = LocalPlayerConnection.current
     val needsTitleMeta = page.header && '{' in page.title
     val playing by remember(connection, needsTitleMeta) {
         if (needsTitleMeta) connection?.mediaMetadata ?: PageNullMeta else PageNullMeta
     }.collectAsState()
+    val obscured = com.reosha.player.LocalAppContentObscured.current
+    val sharedScope = com.reosha.player.ui.component.LocalSharedTransitionScope.current
     Box(Modifier.fillMaxSize()) {
         if (page.background != null || page.layers.isNotEmpty()) {
             PageBackdrop(page, skin, glass, entry.values, subject.cover)
         } else if (glass != null) {
-            Box(Modifier.fillMaxSize().glassRoot(glass))
+            Box(Modifier.fillMaxSize().glassRoot(glass, isActive = { !obscured.value && sharedScope?.isTransitionActive != true }))
         }
         if (page.header) {
             SubSettingsScaffold(title = subject.fill(page.title, entry.values, playing), backLabel = backLabel, onBack = { navController.navigateUp() }) {
@@ -278,16 +306,68 @@ internal fun ModulePage(
             }
         } else {
             val insets = LocalPlayerAwareWindowInsets.current
-            val appliedInsets = if (insetTop) insets else insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .windowInsetsPadding(appliedInsets)
-                    .padding(horizontal = 20.dp),
-            ) {
-                ScaledContent(scale) { Column { PageBlocks(page.blocks, blocks, glass) } }
-                Spacer(Modifier.height(24.dp))
+            // a page without mochy's header draws its own top, so it starts under the status bar, not under the room kept for the title bar
+            val statusTop = WindowInsets.stableStatusBars
+            val appliedInsets = when {
+                page.edgeToEdge || !insetTop -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                else -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).add(statusTop)
+            }
+            val listState = rememberLazyListState()
+            val scrollCollapse = com.reosha.player.ui.component.LocalChromeScrollCollapse.current
+            androidx.compose.runtime.LaunchedEffect(listState, scrollCollapse) {
+                if (scrollCollapse == null) return@LaunchedEffect
+                var lastIdx = listState.firstVisibleItemIndex
+                var lastOff = listState.firstVisibleItemScrollOffset
+                androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                    .collect { (idx, off) ->
+                        if (idx == 0 && off <= 6) {
+                            scrollCollapse.expand()
+                        } else {
+                            val delta = if (idx == lastIdx) (lastOff - off).toFloat() else if (idx > lastIdx) -64f else 64f
+                            if (delta != 0f) scrollCollapse.onVerticalDelta(delta)
+                        }
+                        lastIdx = idx
+                        lastOff = off
+                    }
+            }
+            val floatingOverlay = if (page.edgeToEdge) page.blocks.firstOrNull() as? PageBlock.FloatingBar else null
+            val bodyBlocks = remember(page.blocks, floatingOverlay) {
+                if (floatingOverlay != null) page.blocks.drop(1) else page.blocks
+            }
+            val padValues = appliedInsets.asPaddingValues()
+            Box(Modifier.fillMaxSize()) {
+                ScaledContent(scale) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(
+                            top = padValues.calculateTopPadding(),
+                            bottom = padValues.calculateBottomPadding() + 28.dp,
+                        ),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(bodyBlocks, key = { i, b -> "$i:${b::class.simpleName}" }) { _, block ->
+                            // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
+                            val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
+                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
+                            val sidePad = if (isFullBleedBlock) 0.dp else 16.dp
+                            Box(Modifier.fillMaxWidth().padding(horizontal = sidePad)) {
+                                PageSingleBlock(block, blocks, glass)
+                            }
+                            Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
+                        }
+                    }
+                }
+                if (floatingOverlay != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(statusTop.union(insets.only(WindowInsetsSides.Horizontal)))
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        PageFloatingBarBlock(floatingOverlay, blocks)
+                    }
+                }
             }
         }
         activeSheet?.let { kind ->
@@ -297,18 +377,26 @@ internal fun ModulePage(
 }
 
 /** what every block on a page can reach: its module, the settings, where to go, what the page took over, and sheet callers */
+@androidx.compose.runtime.Stable
 internal class PageContext(
     val entry: ModuleEntry,
     val skin: ModuleSkin,
     val onField: (module: String, field: String, value: String) -> Unit,
     val navController: NavController,
     val subject: PageSubject,
-    /** back to reosha's own page, on a takeover page */
+    /** back to mochy's own page, on a takeover page */
     val onOriginal: (() -> Unit)?,
     val sheetDepth: Int = 0,
     val onDismissSheet: (() -> Unit)? = null,
     val onOpenRouteOverride: ((String) -> Unit)? = null,
     val onRequestSheet: (SheetKind) -> Unit = {},
+    val subjectSearchOpen: Boolean = false,
+    val subjectQuery: String = "",
+    val subjectSort: SubjectSort = SubjectSort.Default,
+    val onToggleSubjectSearch: () -> Unit = {},
+    val onSubjectQueryChange: (String) -> Unit = {},
+    val onCycleSubjectSort: () -> Unit = {},
+    val edgeToEdge: Boolean = false,
 )
 
 // the blocks one after another; containers and cards recurse through the same renderer
@@ -329,12 +417,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
             }
         }
         // the module's own setting, changed right here the same way as on its page
-        is PageBlock.Setting -> {
-            val one = page.entry.copy(fields = page.entry.fields.filter { it.id == block.key })
-            if (one.fields.isNotEmpty()) {
-                ModuleOptions(entry = one, onPick = { _, _ -> }, onField = { field, value -> page.onField(page.entry.id, field, value) }, titled = false)
-            }
-        }
+        is PageBlock.Setting -> PageStyledSettingBlock(block, page)
         is PageBlock.Card -> PageCardBlock(block, glass, page) { PageBlocks(block.blocks, page, glass = null) }
         is PageBlock.Shader -> PageShaderBlock(block, page.skin, page.entry.values)
         is PageBlock.Blur -> PageBlurBlock(block, page, glass)
@@ -379,6 +462,13 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         is PageBlock.SpeedDial -> PageSpeedDialBlock(block, page)
         is PageBlock.Stats -> PageStatsBlock(block, glass)
         is PageBlock.Tabs -> PageTabsBlock(block, page, glass)
+        is PageBlock.HomeFeed -> PageHomeFeedBlock(block, page)
+        is PageBlock.ExploreGrid -> PageExploreGridBlock(block, page)
+        is PageBlock.SearchLive -> PageSearchLiveBlock(block, page)
+        is PageBlock.FloatingBar -> PageFloatingBarBlock(block, page)
+        is PageBlock.DetailHeader -> PageDetailHeaderBlock(block, page)
+        is PageBlock.ArtistShowcase -> PageArtistShowcaseBlock(block, page)
+        is PageBlock.LibraryLinks -> PageLibraryLinksBlock(block, page)
         is PageBlock.Cover, is PageBlock.Control, is PageBlock.Player, PageBlock.Styles -> PageLiveBlock(block, page)
         else -> PageBlockView(block, page)
     }
@@ -387,7 +477,9 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
 /** what the page draws behind everything, plus optional stacked layers, captured for frosted cards when [glass] asks */
 @Composable
 private fun PageBackdrop(page: SkinPage, skin: ModuleSkin, glass: GlassState?, values: Map<String, String>, subjectCover: String?) {
-    val capture = glass?.let { Modifier.glassRoot(it) } ?: Modifier
+    val obscured = com.reosha.player.LocalAppContentObscured.current
+    val sharedScope = com.reosha.player.ui.component.LocalSharedTransitionScope.current
+    val capture = glass?.let { Modifier.glassRoot(it, isActive = { !obscured.value && sharedScope?.isTransitionActive != true }) } ?: Modifier
     Box(Modifier.fillMaxSize().then(capture)) {
         page.background?.let { bg -> PageBackgroundLayer(bg, skin, values, subjectCover) }
         page.layers.forEach { layer ->
@@ -474,7 +566,7 @@ private fun PageActionButtonBlock(block: PageBlock.ActionButton, page: PageConte
     val fallbackIcon = when (val t = block.target) {
         is ActionTarget.Control -> iconForButton(t.kind)
         is ActionTarget.Sheet -> iconForSheet(t.kind)
-        is ActionTarget.Search -> R.drawable.search_filled
+        is ActionTarget.Search -> R.drawable.search_outline
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
         is ActionTarget.ModuleSheet -> R.drawable.puzzle
@@ -597,16 +689,16 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Previous -> connection?.seekToPrevious()
                     ButtonKind.Next -> connection?.seekToNext()
                     ButtonKind.Like -> connection?.toggleLike()
-                    ButtonKind.Shuffle -> connection?.player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
-                    ButtonKind.Repeat -> connection?.player?.toggleRepeatMode()
+                    ButtonKind.Shuffle -> connection?.toggleShuffle()
+                    ButtonKind.Repeat -> connection?.toggleRepeat()
                     ButtonKind.Forward -> connection?.let { it.seekTo((it.player.currentPosition + 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Rewind -> connection?.let { it.seekTo((it.player.currentPosition - 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Forward30 -> connection?.let { it.seekTo((it.player.currentPosition + 30_000L).coerceAtLeast(0L)) }
                     ButtonKind.Rewind30 -> connection?.let { it.seekTo((it.player.currentPosition - 30_000L).coerceAtLeast(0L)) }
                     ButtonKind.Restart -> connection?.seekTo(0L)
                     ButtonKind.OpenPlayer -> if (playing != null) playerSheet?.expandSoft()
-                    ButtonKind.Close, ButtonKind.Back -> page.onDismissSheet?.invoke() ?: page.navController.navigateUp()
-                    ButtonKind.Settings -> openRoute("reosha_settings")
+                    ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock -> page.onDismissSheet?.invoke() ?: page.navController.navigateUp()
+                    ButtonKind.Settings -> openRoute("mochy_settings")
                     ButtonKind.Search -> openRoute("search_input")
                     ButtonKind.Home -> openRoute("home")
                     ButtonKind.Equalizer -> openRoute("equalizer")
@@ -675,7 +767,7 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
     }
 }
 
-/** hosts any native Reosha sheet requested directly from a custom module page */
+/** hosts any native Mochy sheet requested directly from a custom module page */
 @Composable
 private fun PageNativeSheetHost(kind: SheetKind, page: PageContext, onDismiss: () -> Unit) {
     val connection = LocalPlayerConnection.current
@@ -775,7 +867,7 @@ private fun PageBlockView(block: PageBlock, page: PageContext) {
     when (block) {
         is PageBlock.Heading -> Text(
             page.subject.fill(block.text, page.entry.values, playing), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.White,
-            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         is PageBlock.Paragraph -> Text(
             page.subject.fill(block.text, page.entry.values, playing), fontFamily = InterFontFamily, fontSize = 14.sp, lineHeight = 20.sp, color = LabColors.Secondary,
@@ -815,7 +907,7 @@ private fun PageBlockView(block: PageBlock, page: PageContext) {
         is PageBlock.Artist -> PageRow(R.drawable.person, block.title, null) {
             navController.navigate("artist/${Uri.encode(block.id)}")
         }
-        is PageBlock.Search -> PageRow(R.drawable.search_filled, block.title, block.query.takeIf { it != block.title }) {
+        is PageBlock.Search -> PageRow(R.drawable.search_outline, block.title, block.query.takeIf { it != block.title }) {
             navController.navigate(searchRoute(block.query))
         }
         else -> Unit

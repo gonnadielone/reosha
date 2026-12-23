@@ -18,8 +18,17 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.reosha.player.constants.AccountChannelHandleKey
 import com.reosha.player.constants.AccountEmailKey
 import com.reosha.player.constants.AccountNameKey
+import com.reosha.player.constants.AuthUserKey
 import com.reosha.player.constants.DataSyncIdKey
+import com.reosha.player.constants.PageIdKey
 import com.reosha.player.constants.DeeplApiKey
+import com.reosha.player.constants.DiscordAccessTokenKey
+import com.reosha.player.constants.DiscordLoginStateKey
+import com.reosha.player.constants.DiscordLoginVerifierKey
+import com.reosha.player.constants.DiscordProfileKey
+import com.reosha.player.constants.DiscordRefreshTokenKey
+import com.reosha.player.constants.DiscordTokenExpiresAtKey
+import com.reosha.player.constants.EnableDiscordRPCKey
 import com.reosha.player.constants.EnableLastFMScrobblingKey
 import com.reosha.player.constants.EnableLibreFmScrobblingKey
 import com.reosha.player.constants.EnableListenBrainzScrobblingKey
@@ -45,7 +54,7 @@ import java.io.File
 
 /** the layout of a transfer zip, written by the export and read back by the import, so both sides agree on every name */
 internal object TransferArchive {
-    const val Format = "reosha-transfer"
+    const val Format = "mochy-transfer"
     const val FormatVersion = 1
 
     // the manifest is always the first entry, so the import can check the zip before unpacking gigabytes
@@ -66,20 +75,25 @@ internal object TransferArchive {
         "nanosonic_eq_profiles" to "nanosonic_eq_profiles",
         "listening_signals" to "listening_signals",
         "not_recommended" to com.reosha.player.utils.NotRecommended.PREFS_NAME,
+        "ai_artists" to com.reosha.player.utils.AiMusicFilter.PREFS_NAME,
+        "blocked_artists" to com.reosha.player.utils.BlockedArtists.PREFS_NAME,
         "source_modules" to "source_modules",
-        "display" to "reosha_settings",
+        "display" to "mochy_settings",
         "mixer" to "mixer",
         "song_eq" to "song_eq",
         "song_tuning" to "song_tuning",
         "recent_searches" to "recent_searches",
         "playlist_added_here" to "playlist_added_here",
         "module_looks" to "module_looks",
+        "app_icon" to "app_icon",
         "updates" to com.reosha.player.core.updater.PREFS_NAME,
     )
 
     // creds and api keys never ride along in a backup zip
     val LoginKeys: Set<String> = setOf(
-        InnerTubeCookieKey, VisitorDataKey, DataSyncIdKey, AccountNameKey, AccountEmailKey, AccountChannelHandleKey,
+        InnerTubeCookieKey, VisitorDataKey, DataSyncIdKey, AuthUserKey, PageIdKey, AccountNameKey, AccountEmailKey, AccountChannelHandleKey,
+        DiscordAccessTokenKey, DiscordRefreshTokenKey, DiscordTokenExpiresAtKey, DiscordLoginStateKey,
+        DiscordLoginVerifierKey, DiscordProfileKey, EnableDiscordRPCKey,
         LastFMSessionKey, LastFMUsernameKey, EnableLastFMScrobblingKey,
         LibreFmSessionKey, LibreFmUsernameKey, EnableLibreFmScrobblingKey,
         ListenBrainzTokenKey, ListenBrainzUsernameKey, EnableListenBrainzScrobblingKey,
@@ -87,14 +101,14 @@ internal object TransferArchive {
         OpenRouterApiKey, DeeplApiKey, ProxyUsernameKey, ProxyPasswordKey,
     ).map { it.name }.toSet()
 
-    // what stays behind in the files folder: the streaming cache, settings (sent as json), caches, crash notes, the saved queue, folder picks android won't hand over, and code modules, which only run signed with this app's own key
+    // what stays behind in the files folder: the streaming cache, settings (sent as json), caches, crash notes, the saved queue, folder picks android won't hand over, and code modules, which only run signed with this app's own key; module files, module data and packs travel
     private val FilesLeftBehind = setOf(
         "exoplayer", "datastore", "cipher_cache", "local_music_folders.txt", "last_crash.txt",
         "persistent_queue.data", "persistent_automix.data", "persistent_player_state.data",
         "code_modules",
     )
 
-    // top-level folders in the files folder that hold songs: downloads and songs shared into reosha; a backup leaves them out to stay small
+    // top-level folders in the files folder that hold songs: downloads and songs shared into mochy; a backup leaves them out to stay small
     val SongFolders = setOf(StoredKind.Downloads.folder, "shared_audio")
 
     /** true for a top-level name in the files folder that goes into the zip */

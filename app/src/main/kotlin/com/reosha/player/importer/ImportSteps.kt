@@ -3,6 +3,7 @@
 package com.reosha.player.importer
 
 import android.content.Context
+import com.reosha.player.R
 import com.reosha.player.constants.YtExcludeImportsKey
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.db.entities.ImportSessionSong
@@ -14,8 +15,8 @@ import com.reosha.player.extensions.isUserLoggedIn
 import com.reosha.player.models.toMediaMetadata
 import com.reosha.player.utils.dataStore
 import com.reosha.player.utils.get
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.SongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -67,7 +68,8 @@ internal class ImportSteps(
     }
 
     private suspend fun importLiked(matcher: TrackMatcher, tracks: List<ImportedTrack>, mirror: Boolean) {
-        val matched = matchAll(matcher, tracks, playlistName = null, label = "Liked songs").distinctBy { it.item.id }
+        val matched = matchAll(matcher, tracks, playlistName = null, label = context.getString(R.string.import_progress_liked_songs_fallback))
+            .distinctBy { it.item.id }
         if (matched.isEmpty()) return
 
         database.withTransaction {
@@ -91,23 +93,31 @@ internal class ImportSteps(
         // remembered either way: a like that fails now (or before signing in) goes up on the next sync
         PendingYouTubeLikes.add(context, newlyLiked)
         if (mirror && newlyLiked.isNotEmpty()) {
-            progress.update { it.copy(currentLabel = "Liking songs on YouTube") }
+            progress.update { it.copy(currentLabel = context.getString(R.string.msg_liking_songs_on_youtube)) }
             val pushed = mutableListOf<String>()
             newlyLiked.forEach { id ->
                 coroutineContext.ensureActive()
-                if (YouTube.likeVideo(id, true).isSuccess) pushed += id
+                if (CatalogBackend.likeVideo(id, true).isSuccess) pushed += id
                 delay(LIKE_DELAY_MS)
             }
             PendingYouTubeLikes.remove(context, pushed)
             if (pushed.size < newlyLiked.size) {
-                progress.update { it.copy(youtubeFailures = it.youtubeFailures + "Liked songs (${newlyLiked.size - pushed.size} will retry on next sync)") }
+                progress.update {
+                    it.copy(
+                        youtubeFailures = it.youtubeFailures + context.getString(
+                            R.string.msg_liked_songs_youtube_retry,
+                            newlyLiked.size - pushed.size,
+                        ),
+                    )
+                }
             }
         }
     }
 
     /** an account's whole song library: into the library's songs, and nowhere else */
     private suspend fun importLibrarySongs(matcher: TrackMatcher, tracks: List<ImportedTrack>) {
-        val matched = matchAll(matcher, tracks, playlistName = null, label = "Library songs").distinctBy { it.item.id }
+        val matched = matchAll(matcher, tracks, playlistName = null, label = context.getString(R.string.msg_library_songs))
+            .distinctBy { it.item.id }
         if (matched.isEmpty()) return
         database.withTransaction {
             matched.forEach { insert(it.item.toMediaMetadata()) }
@@ -221,11 +231,25 @@ internal class ImportSteps(
         }
         if (intoLibrary) fileIntoLibrary(songIds)
 
-        // already linked to youtube: keep both sides in step
+        // already linked to youtube: keep both sides in step and record setVideoIds for later deletes/reorders
         val browseId = playlist.browseId
         if (browseId != null && signedIn && added.isNotEmpty()) {
-            progress.update { it.copy(currentLabel = "Adding to \"${playlist.name}\" on YouTube") }
-            YouTube.addVideosToPlaylist(browseId, added).onFailure {
+            progress.update { it.copy(currentLabel = context.getString(R.string.msg_adding_to_playlist_youtube, playlist.name)) }
+            PlaylistAddedHere.add(context, playlist.id, added)
+            CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, added).onSuccess { pairs ->
+                PlaylistAddedHere.confirmAdded(context, playlist.id, pairs.map { it.first })
+                if (pairs.isNotEmpty()) {
+                    val queues = pairs.groupBy({ it.first }, { it.second }).mapValues { ArrayDeque(it.value) }
+                    val maps = database.playlistSongs(playlist.id).first().map { it.map }.sortedBy { it.position }
+                    database.withTransaction {
+                        maps.forEach { map ->
+                            if (map.setVideoId == null) {
+                                queues[map.songId]?.removeFirstOrNull()?.let { svid -> update(map.copy(setVideoId = svid)) }
+                            }
+                        }
+                    }
+                }
+            }.onFailure {
                 progress.update { p -> p.copy(youtubeFailures = p.youtubeFailures + playlist.name) }
             }
         }
@@ -252,8 +276,8 @@ internal class ImportSteps(
     }
 
     private suspend fun mirrorPlaylist(playlistId: String, name: String) {
-        progress.update { it.copy(currentLabel = "Creating \"$name\" on YouTube") }
-        if (!YouTubePlaylistMirror.mirror(database, playlistId, name)) {
+        progress.update { it.copy(currentLabel = context.getString(R.string.msg_creating_playlist_youtube, name)) }
+        if (!YouTubePlaylistMirror.mirror(context, database, playlistId, name)) {
             progress.update { it.copy(youtubeFailures = it.youtubeFailures + name) }
         }
     }
@@ -284,7 +308,7 @@ internal class ImportSteps(
                         p.copy(
                             processedTracks = p.processedTracks + 1,
                             matchedTracks = p.matchedTracks + if (item != null) 1 else 0,
-                            currentLabel = "$label — ${track.title}",
+                            currentLabel = "$label - ${track.title}",
                             unmatched = if (item == null) p.unmatched + UnmatchedTrack(track, playlistName) else p.unmatched,
                         )
                     }

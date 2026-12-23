@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Folder
@@ -60,6 +58,8 @@ import com.reosha.player.ui.component.SheetPillButton
 import com.reosha.player.ui.component.detail.PlaylistSelectTick
 import com.reosha.player.ui.player.menu.MenuRowSurface
 import com.reosha.player.ui.screens.library.showConfirm
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.PlaceChoice
 import com.reosha.player.viewmodels.StorageViewModel
 import kotlinx.coroutines.launch
@@ -230,7 +230,7 @@ private fun ChooseFolderRow(onClick: () -> Unit) {
     }
 }
 
-// why reosha needs all files access for the picked folder, and the way to give it
+// why mochy needs all files access for the picked folder, and the way to give it
 @Composable
 private fun AccessCard(folder: String, onAllow: () -> Unit) {
     Column(

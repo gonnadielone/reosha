@@ -15,6 +15,9 @@ internal object SecretGuard {
     private val secretsBySlot = ConcurrentHashMap<String, Set<String>>()
     private val hostsBySlot = ConcurrentHashMap<String, String>()
 
+    // mochy's own store backend is off-limits to modules
+    private val alwaysBlockedHosts = setOf("feed.mochy.fun", "mochy-module-feed.mochyy.workers.dev")
+
     fun register(slot: String, vararg values: String?) {
         val needles = buildSet {
             values.forEach { raw ->
@@ -48,6 +51,7 @@ internal object SecretGuard {
 
     fun isBlockedHost(host: String): Boolean {
         val clean = host.lowercase().trimEnd('.')
+        if (clean in alwaysBlockedHosts) return true
         return hostsBySlot.values.any { blocked -> clean == blocked || clean.endsWith(".$blocked") }
     }
 
@@ -78,7 +82,7 @@ internal object SecretGuard {
         return out
     }
 
-    // catches shady modules poking storage keys for reosha's creds
+    // catches shady modules poking storage keys for mochy's creds
     fun looksLikeSecretProbe(key: String): Boolean {
         val lower = key.lowercase().trim()
         if (lower.contains("..") || lower.contains('/') || lower.contains('\\')) return true
@@ -103,10 +107,10 @@ internal object SecretGuard {
     )
 
     private val ProbePatterns = listOf(
-        "innertube", "sapisid", "papisid", "webdav", "cloud_backup", "reosha_secrets",
+        "innertube", "sapisid", "papisid", "webdav", "cloud_backup", "mochy_secrets",
         "vault_k", "secretvault", "secretpreferences", "settings.preferences",
-        "lastfmsession", "librefmsession",
+        "discordaccess", "discordrefresh", "lastfmsession", "librefmsession",
         "openrouter", "deeplapi", "proxypassword", "turnstilebypass",
-        "shared_prefs", "no_backup",
+        "module_browser", "shared_prefs", "no_backup",
     )
 }

@@ -1,10 +1,4 @@
-// GeneratedPlaylistKit.kt
-//
-// The pages the app puts together itself (Recently played, Most played, History, My Top, the
-// cache, Home's section pages). They have no cover of their own, so they're the playlist page with
-// the cover taken out: the title block sits at the top, the theme colour from the first song sinks
-// into black down the screen, the collapsed pill is a full capsule with a round cover, and search
-// is the Library's capsule under the buttons instead of a toolbar.
+// the pages the app puts together itself like recently played, most played, history, my top, the cache and home's section pages, they have no cover of their own so they're the playlist page with the cover taken out, the theme colour from the first song sinks into black down the screen, the collapsed pill is a full capsule with a round cover, and search is the library's capsule under the buttons
 
 package com.reosha.player.ui.screens.playlist
 
@@ -23,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,12 +57,11 @@ import com.reosha.player.ui.component.detail.SectionTitleStyle
 import com.reosha.player.ui.component.detail.playlistCompactHeaderHeight
 import com.reosha.player.ui.screens.search.SearchFieldHeight
 import com.reosha.player.ui.component.RemoteFocus
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.launch
 
-/**
- * the frame every generated page sits in. [rows] fills the list under the header; the header,
- * with its search capsule, stays put while you type so the field never loses focus.
- */
+// the frame every generated page sits in, rows fills the list under the header and the header with its search capsule stays put while you type so the field never loses focus
 @Composable
 fun GeneratedPlaylistPage(
     title: String,
@@ -142,10 +133,7 @@ fun GeneratedPlaylistPage(
     }
 }
 
-/**
- * the Library's search capsule: 48dp, ends fully round. it's frosted white instead of the
- * Library's near-black, because these pages sit on a colour rather than on black.
- */
+// the library's search capsule, 48dp with fully round ends, frosted white instead of the library's near black since these pages sit on a colour rather than on black
 @Composable
 fun GeneratedSearchCapsule(
     query: TextFieldValue,
@@ -252,6 +240,7 @@ fun generatedStats(songCount: Int, totalSeconds: Int): String {
 }
 
 private val OnTheirWay = setOf(
+    androidx.media3.exoplayer.offline.Download.STATE_RESTARTING,
     androidx.media3.exoplayer.offline.Download.STATE_QUEUED,
     androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING,
     androidx.media3.exoplayer.offline.Download.STATE_COMPLETED,
@@ -261,16 +250,17 @@ private val OnTheirWay = setOf(
 @Composable
 fun rememberSongsDownloadState(songIds: List<String>): Int {
     val downloadUtil = com.reosha.player.LocalDownloadUtil.current
-    var state by remember { mutableStateOf(androidx.media3.exoplayer.offline.Download.STATE_STOPPED) }
+    var state by remember(songIds) { mutableStateOf(androidx.media3.exoplayer.offline.Download.STATE_STOPPED) }
     androidx.compose.runtime.LaunchedEffect(songIds) {
-        if (songIds.isEmpty()) return@LaunchedEffect
+        val remote = songIds.filterNot { it.startsWith("LOCAL_") }.distinct()
+        if (remote.isEmpty()) return@LaunchedEffect
         // walked off the main thread: liked songs can run to thousands and the map changes with every song that finishes
         downloadUtil.downloads.collect { downloads ->
             state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 when {
-                    songIds.all { downloads[it]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED } ->
+                    remote.all { downloads[it]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED } ->
                         androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-                    songIds.all { downloads[it]?.state in OnTheirWay } -> androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
+                    remote.all { downloads[it]?.state in OnTheirWay } -> androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
                     else -> androidx.media3.exoplayer.offline.Download.STATE_STOPPED
                 }
             }
@@ -281,23 +271,14 @@ fun rememberSongsDownloadState(songIds: List<String>): Int {
 
 /** what the menu's download line does from each state: start them, or take them back off */
 fun toggleSongsDownload(
-    context: android.content.Context,
+    util: com.reosha.player.playback.DownloadUtil,
     songs: List<com.reosha.player.db.entities.Song>,
     state: Int,
 ) {
-    val service = com.reosha.player.playback.ExoDownloadService::class.java
-    if (state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED ||
-        state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
-    ) {
-        songs.forEach { androidx.media3.exoplayer.offline.DownloadService.sendRemoveDownload(context, service, it.song.id, false) }
-    } else {
-        songs.forEach { song ->
-            val request = androidx.media3.exoplayer.offline.DownloadRequest
-                .Builder(song.song.id, android.net.Uri.parse(song.song.id))
-                .setCustomCacheKey(song.song.id)
-                .setData(song.song.title.toByteArray())
-                .build()
-            androidx.media3.exoplayer.offline.DownloadService.sendAddDownload(context, service, request, false)
-        }
-    }
+    util.updatePlaylistDownloads(
+        songs.mapNotNull { song ->
+            if (song.song.isLocal || song.song.localUri != null) null else song.id to song.title
+        },
+        state,
+    )
 }

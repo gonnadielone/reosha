@@ -5,7 +5,7 @@ package com.reosha.player.ui.player
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.reosha.player.canvas.CanvasArtwork
+import com.reosha.player.module.catalog.CanvasArtwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

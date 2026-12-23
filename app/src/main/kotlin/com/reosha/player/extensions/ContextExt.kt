@@ -5,7 +5,7 @@ package com.reosha.player.extensions
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.music.innertube.utils.parseCookieString
+import com.reosha.player.module.catalog.hasYouTubeAuthCookie
 import com.reosha.player.constants.InnerTubeCookieKey
 import com.reosha.player.constants.YtmSyncKey
 import com.reosha.player.utils.dataStore
@@ -21,7 +21,7 @@ fun Context.isSyncEnabled(): Boolean {
 fun Context.isUserLoggedIn(): Boolean {
     return runBlocking {
         val cookie = dataStore[InnerTubeCookieKey] ?: ""
-        "SAPISID" in parseCookieString(cookie) && isInternetConnected()
+        hasYouTubeAuthCookie(cookie) && isInternetConnected()
     }
 }
 

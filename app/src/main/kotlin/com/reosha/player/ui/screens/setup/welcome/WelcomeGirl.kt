@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
@@ -45,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.reosha.player.R
+import com.reosha.player.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
@@ -95,7 +95,7 @@ internal fun WelcomeGirl(
     motion: GirlMotion,
     seconds: FloatState,
     modifier: Modifier = Modifier,
-    screen: @Composable BoxScope.() -> Unit = { ReoshaPhoneScreen() },
+    screen: @Composable BoxScope.() -> Unit = { MochyPhoneScreen() },
 ) {
     BoxWithConstraints(modifier) {
         val rawScale = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
@@ -153,9 +153,9 @@ internal fun WelcomeGirl(
     }
 }
 
-// what her phone shows for now: plain gray with the reosha mark
+// what her phone shows for now: plain gray with the mochy mark
 @Composable
-internal fun BoxScope.ReoshaPhoneScreen() {
+internal fun BoxScope.MochyPhoneScreen() {
     Box(
         modifier = Modifier
             .matchParentSize()
@@ -163,7 +163,7 @@ internal fun BoxScope.ReoshaPhoneScreen() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_reosha_symbol),
+            painter = painterResource(R.drawable.ic_mochy_mark),
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.92f),
             modifier = Modifier

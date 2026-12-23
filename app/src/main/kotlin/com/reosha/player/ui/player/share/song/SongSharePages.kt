@@ -24,8 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.reosha.player.R
+import com.reosha.player.backend.ServiceLinkResolver
+import com.reosha.player.constants.ShareToStreamingAppsKey
 import com.reosha.player.lyrics.LyricsUtils
 import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.component.PopupSheetHandle
@@ -60,13 +66,23 @@ import com.reosha.player.ui.player.share.showLinePicker
 import com.reosha.player.ui.player.share.song.export.copySongLink
 import com.reosha.player.ui.theme.InterFontFamily
 import com.reosha.player.ui.utils.resize
+import com.reosha.player.utils.rememberPreference
 import com.reosha.player.ui.component.RemoteFocus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // from a menu: the song on a card, its lyrics, or just the link
 internal fun PopupSheetState.showKindPage(session: SongShareSession): PopupSheetHandle {
     val popup = this
     return showWithHandle(buttonBar = { GoBackButton(popup::dismiss) }) {
         val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var preferredProvider by remember { mutableStateOf<String?>(null) }
+        val (streamingShareEnabled) = rememberPreference(ShareToStreamingAppsKey, defaultValue = false)
+        LaunchedEffect(session.song.id) {
+            preferredProvider = ServiceLinkResolver.preferredSourceLabel(context)
+        }
         ShareTitle(stringResource(R.string.song_share_music_title))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 20.dp)) {
             ChoiceTile(
@@ -91,15 +107,37 @@ internal fun PopupSheetState.showKindPage(session: SongShareSession): PopupSheet
                 enabled = lyrics is Fetched.Found,
                 onClick = { session.startLyrics(popup) },
             ) { TilePicture(session, SongShareKind.Lyrics, ShareStyle.Card) }
+            val providerHint = session.linkProvider?.takeIf { it != "YouTube Music" } ?: preferredProvider
             ChoiceTile(
                 title = stringResource(R.string.song_share_type_link),
-                subtitle = stringResource(if (session.link != null) R.string.song_share_type_link_hint else R.string.song_share_type_link_missing),
-                enabled = session.link != null,
+                subtitle = when {
+                    session.link == null && preferredProvider == null -> stringResource(R.string.song_share_type_link_missing)
+                    providerHint != null -> stringResource(R.string.song_share_type_link_service_hint, providerHint)
+                    else -> stringResource(R.string.song_share_type_link_hint)
+                },
+                enabled = session.link != null || preferredProvider != null,
                 onClick = {
-                    if (copySongLink(context, session)) {
-                        TopToaster.show(context.getString(R.string.song_share_link_copied), thumbnail = session.song.thumbnailUrl)
+                    scope.launch {
+                        val resolved = withContext(Dispatchers.IO) {
+                            ServiceLinkResolver.resolvePreferredSongLink(context, session.song)
+                        } ?: session.link
+                        if (resolved != null) {
+                            session.link = resolved
+                            val provider = ServiceLinkResolver.providerDisplayName(resolved)
+                            session.linkProvider = provider
+                            if (ServiceLinkResolver.copyToClipboard(context, session.share.title, resolved)) {
+                                val toastText = if (provider != null && provider != "YouTube Music") {
+                                    context.getString(R.string.song_share_service_link_copied, provider)
+                                } else {
+                                    context.getString(R.string.song_share_link_copied)
+                                }
+                                TopToaster.show(toastText, thumbnail = session.song.thumbnailUrl)
+                            }
+                        } else if (copySongLink(context, session)) {
+                            TopToaster.show(context.getString(R.string.song_share_link_copied), thumbnail = session.song.thumbnailUrl)
+                        }
+                        popup.dismissAll()
                     }
-                    popup.dismissAll()
                 },
             ) {
                 Icon(
@@ -108,6 +146,10 @@ internal fun PopupSheetState.showKindPage(session: SongShareSession): PopupSheet
                     tint = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.align(Alignment.Center).size(40.dp),
                 )
+            }
+            // off by default; the setting shows or hides the row straight away
+            if (streamingShareEnabled) {
+                StreamingShareRow { popup.showStreamingProviderPage(session) }
             }
         }
     }
@@ -157,15 +199,31 @@ internal fun PopupSheetState.showStylePage(session: SongShareSession) {
     }
 }
 
-// what the picked lines carry on the picture: whether their translation shows, and how
+// what the picked lines carry on the picture: their romanisation, which of the two sings on the card, and their translation
 @Composable
 private fun ReadingSwitches(session: SongShareSession) {
     val choice = session.readingChoice
+    // english lyrics, say, have nothing to romanise
+    val canRomanize = session.lineReadings.isNotEmpty()
     val change = { next: ShareReadingChoice ->
         session.readingChoiceTouched = true
         session.readingChoice = next
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 20.dp)) {
+        ShareSwitchRow(
+            title = stringResource(R.string.customise_lyrics_romanisation),
+            hint = stringResource(if (canRomanize) R.string.song_share_romanisation_hint else R.string.song_share_romanisation_none),
+            checked = canRomanize && choice.romanize,
+            enabled = canRomanize,
+            onCheckedChange = { change(choice.copy(romanize = it)) },
+        )
+        ShareSwitchRow(
+            title = stringResource(R.string.settings_romanize_as_main),
+            hint = stringResource(R.string.song_share_romanisation_main_hint),
+            checked = canRomanize && choice.romanize && choice.asMain,
+            enabled = canRomanize && choice.romanize,
+            onCheckedChange = { change(choice.copy(asMain = it)) },
+        )
         ShareSwitchRow(
             title = stringResource(R.string.customise_lyrics_translation),
             hint = stringResource(R.string.song_share_translation_hint),

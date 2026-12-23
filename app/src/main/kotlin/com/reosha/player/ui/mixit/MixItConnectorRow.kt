@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -37,13 +37,10 @@ import com.reosha.player.db.entities.PlaylistTransition
 import com.reosha.player.mixit.MixItPlanner
 import com.reosha.player.ui.component.detail.PlaylistInset
 import com.reosha.player.ui.component.pressBounce
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
 
-/**
- * Inline transition row placed between consecutive songs while Mix It mode is open on a playlist
- * (matching Screen 4 of the Mix It concept): hairline + current transition label on the left,
- * crisp "Edit transition" pill on the right.
- */
+// inline transition row placed between consecutive songs while mix it mode is open on a playlist like screen 4 of the concept, a hairline and the current transition label on the left and a crisp edit transition pill on the right
 @Composable
 internal fun MixItTransitionConnectorRow(
     transition: PlaylistTransition?,
@@ -52,8 +49,9 @@ internal fun MixItTransitionConnectorRow(
     modifier: Modifier = Modifier,
 ) {
     val isCustom = transition != null
-    val label = remember(transition, fallbackLabel) {
-        if (transition != null) MixItPlanner.displayLabel(transition) else fallbackLabel
+    val context = LocalContext.current
+    val label = remember(transition, fallbackLabel, context) {
+        if (transition != null) MixItPlanner.displayLabel(context, transition) else fallbackLabel
     }
     val cueSummary = remember(transition) {
         transition?.let { "${formatMixClock(it.outStartMs)} → ${formatMixClock(it.inStartMs)}" }
@@ -140,10 +138,7 @@ internal fun MixItTransitionConnectorRow(
     }
 }
 
-/**
- * Compact status pill shown on a playlist when Mix It is active (outside edit mode), so the user
- * can tell at a glance their custom DJ transitions are live and tap straight into editing.
- */
+// compact status pill shown on a playlist when mix it is active outside edit mode so the user can tell at a glance their custom dj transitions are live and tap straight into editing
 @Composable
 internal fun MixItActiveBanner(
     customCount: Int,

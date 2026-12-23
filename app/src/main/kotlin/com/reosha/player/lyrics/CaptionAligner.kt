@@ -2,7 +2,7 @@
 
 package com.reosha.player.lyrics
 
-import com.music.innertube.CaptionCue
+import com.reosha.player.module.catalog.CaptionCue
 import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.min

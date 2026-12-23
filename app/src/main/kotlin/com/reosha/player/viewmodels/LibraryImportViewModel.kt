@@ -52,18 +52,14 @@ data class Rescan(val started: Boolean, val alreadyTold: Boolean)
 // a scan's longer notes (the folder cap, skipped formats) stay up long enough to read
 private const val LongNoticeMs = 5_000L
 
-/**
- * Backs the Library's import side: the progress of downloads and local imports, the storage scan
- * behind Add music, and the Manage sheets' undo and delete actions. Results are told with a toast
- * at the top, since the sheet that asked has usually closed by then.
- */
+// backs the library's import side, the progress of downloads and local imports, the storage scan behind add music and the manage sheets' undo and delete actions, results are told with a toast at the top since the sheet that asked has usually closed
 @HiltViewModel
 class LibraryImportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
     private val localImport: LocalImportService,
     private val history: ImportHistory,
-    downloadUtil: DownloadUtil,
+    private val downloadUtil: DownloadUtil,
 ) : ViewModel() {
 
     val downloads: StateFlow<TransferBatch> = downloadUtil.batch
@@ -83,53 +79,51 @@ class LibraryImportViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Every file already in the library. With [withMediaStore], songs that came in through a
-     * picked folder also count by their MediaStore uri, so the phone-wide scan doesn't offer them
-     * a second time.
-     */
+    // every file already in the library, with the media store flag songs that came in through a picked folder also count by their media store uri so the phone wide scan doesn't offer them a second time
     private fun knownLocalUris(withMediaStore: Boolean): Set<String> {
         val uris = database.localUris()
         if (!withMediaStore) return uris.toSet()
+        val paths = LocalFolders.MediaStorePaths(context)
         return uris.toHashSet().apply {
             uris.filter { it.startsWith("content://") && !it.startsWith("content://media/") }.forEach { uri ->
-                LocalFolders.mediaStoreUri(context, Uri.parse(uri))?.let { add(it.toString()) }
+                LocalFolders.mediaStoreUri(context, Uri.parse(uri), paths)?.let { mapped ->
+                    add(mapped.toString())
+                    // the scan asks in the generic external form as well, so a folder song counts whichever volume form it was stored under
+                    LocalFolders.externalMediaUri(mapped)?.let { add(it.toString()) }
+                }
             }
         }
     }
 
-    /**
-     * A music folder the user just picked: kept for later re-scans, and its songs that aren't in
-     * the library yet are imported now. Returns false when there was nothing to start.
-     */
+    // a music folder the user just picked, kept for later re-scans and its songs that aren't in the library yet are imported now, false when there was nothing to start
     suspend fun addFolder(tree: Uri): Boolean {
         val scanned = withContext(Dispatchers.IO) {
             runCatching { LocalFolders.add(context, tree) }.getOrNull() ?: return@withContext null
             LocalFolders.scan(context, tree)
         }
         if (scanned == null) {
-            TopToaster.show("Couldn't keep access to that folder. Try picking it again.", iconRes = R.drawable.library_music)
+            TopToaster.show(context.getString(R.string.msg_folder_access_lost), iconRes = R.drawable.library_music)
             return false
         }
         // picking a folder again also brings the lyrics and covers beside its songs to the ones already in
         reportRepaired(LocalSongRepair.repair(context, database, scanned.files))
         val files = withContext(Dispatchers.IO) { LocalFolders.onlyNew(context, scanned.files, knownLocalUris(withMediaStore = false)) }
-        val started = startFolderImport(files, emptyMessage = "Every song in that folder is already in your library")
+        val started = startFolderImport(files, emptyMessage = context.getString(R.string.msg_folder_already_imported))
         reportScan(scanned, missing = emptyList())
         return started
     }
 
-    /**
-     * Re-scan: brings back covers that went missing, gives songs in the saved music folders the
-     * lyrics and covers sitting beside them, imports new files and offers to drop songs whose file is gone.
-     */
+    // re-scan brings back covers that went missing, gives songs in the saved music folders the lyrics and covers beside them, imports new files and offers to drop songs whose file is gone
     suspend fun refreshLocal(): Rescan {
         val (fixedCovers, scanned) = withContext(Dispatchers.IO) {
             val fixed = LocalArtwork.repair(context, database, includeMissing = true)
             fixed to LocalFolders.scanSaved(context)
         }
         if (fixedCovers > 0) {
-            TopToaster.show(if (fixedCovers == 1) "Brought back 1 cover" else "Brought back $fixedCovers covers", iconRes = R.drawable.library_music)
+            TopToaster.show(
+                context.resources.getQuantityString(R.plurals.msg_covers_restored, fixedCovers, fixedCovers),
+                iconRes = R.drawable.library_music,
+            )
         }
         reportRepaired(LocalSongRepair.repair(context, database, scanned.files))
         val (files, missing) = withContext(Dispatchers.IO) {
@@ -170,7 +164,7 @@ class LibraryImportViewModel @Inject constructor(
         return true
     }
 
-    /** True if Reosha has music folders the user picked. */
+    /** True if Mochy has music folders the user picked. */
     fun hasFolders(): Boolean = LocalFolders.read(context).isNotEmpty()
 
     private fun startFolderImport(files: List<LocalFile>, emptyMessage: String?): Boolean {
@@ -179,7 +173,7 @@ class LibraryImportViewModel @Inject constructor(
             return false
         }
         if (!localImport.importFolderFiles(files)) {
-            TopToaster.show("An import is still running. Try again once it's done.", iconRes = R.drawable.library_music)
+            TopToaster.show(context.getString(R.string.lib_import_still_running), iconRes = R.drawable.library_music)
             return false
         }
         return true
@@ -193,44 +187,49 @@ class LibraryImportViewModel @Inject constructor(
 
     /** Stops every download that hasn't finished. The ones already done stay in the library. */
     fun cancelAllDownloads() {
+        downloadUtil.cancelPendingRetries()
         val running = downloads.value.items.filter { it.state == TransferState.Waiting || it.state == TransferState.Running }
         running.forEach { item ->
             DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, item.key, false)
         }
         TopToaster.show(
-            if (running.size == 1) "Cancelled 1 download" else "Cancelled ${running.size} downloads",
+            context.resources.getQuantityString(R.plurals.msg_downloads_cancelled, running.size, running.size),
             iconRes = R.drawable.library_music,
         )
     }
 
     // ---- Manage imports ----
 
-    fun deleteAllImports() = report { "Removed ${songs(history.deleteAllImports())} you imported" }
+    fun deleteAllImports() = report {
+        val count = history.deleteAllImports()
+        context.resources.getQuantityString(R.plurals.msg_removed_imported, count, count)
+    }
 
     fun undoLatestImport() = report {
-        history.undoLatestImport()?.let { "Undid your last import: ${songs(it)} removed" } ?: "There's no import to undo"
+        history.undoLatestImport()?.let { count ->
+            context.resources.getQuantityString(R.plurals.msg_undid_last_import, count, count)
+        } ?: context.getString(R.string.msg_no_import_to_undo)
     }
 
     fun deleteImportsFrom(source: ImportSource) = report {
-        "Removed ${songs(history.deleteImportsFrom(source))} imported from ${source.label}"
+        val count = history.deleteImportsFrom(source)
+        context.resources.getQuantityString(R.plurals.msg_removed_imported_from, count, count, source.label)
     }
 
     // ---- Manage local ----
 
     fun undoLatestLocalImport() = report {
-        history.undoLatestLocalImport()?.let { "Undid your last local import: ${songs(it)} removed" }
-            ?: "There's no local import to undo"
+        history.undoLatestLocalImport()?.let { count ->
+            context.resources.getQuantityString(R.plurals.msg_undid_last_local_import, count, count)
+        } ?: context.getString(R.string.msg_no_local_import_to_undo)
     }
 
     fun removeLocalSongs(songIds: Collection<String>) = report {
         history.removeLocalSongs(songIds)
-        "Removed ${songs(songIds.size)}. The files are still on your phone."
+        context.resources.getQuantityString(R.plurals.msg_removed_local_songs, songIds.size, songIds.size)
     }
 
-    /**
-     * Fills the playlist "Create playlist" just made with a finished batch. The create sheet saves
-     * the playlist on a background thread and doesn't wait for it, so this waits for it to exist.
-     */
+    // fills the playlist create playlist just made with a finished batch, the create sheet saves the playlist on a background thread and doesn't wait so this waits for it to exist
     fun fillPlaylist(playlistId: String, songIds: List<String>) {
         if (songIds.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
@@ -245,6 +244,4 @@ class LibraryImportViewModel @Inject constructor(
             TopToaster.show(message, iconRes = R.drawable.library_music)
         }
     }
-
-    private fun songs(count: Int) = if (count == 1) "1 song" else "$count songs"
 }

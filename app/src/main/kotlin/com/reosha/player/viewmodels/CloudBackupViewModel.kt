@@ -74,6 +74,8 @@ class CloudBackupViewModel @Inject constructor(
 
     suspend fun loginUri(kind: CloudKind): Uri = signIn.loginUri(kind)
 
+    suspend fun connectGoogleDrive(email: String) = manager.connectGoogleDrive(email)
+
     fun cancelWaiting() = signIn.cancelWaiting()
 
     fun dismissLoginProblem() = signIn.dismissProblem()
@@ -106,7 +108,7 @@ class CloudBackupViewModel @Inject constructor(
         }
     }
 
-    /** downloads and unpacks backup, then restarts reosha so the next start swaps it in */
+    /** downloads and unpacks backup, then restarts mochy so the next start swaps it in */
     fun restore(backup: CloudBackupFile) {
         viewModelScope.launch {
             if (!manager.restore(backup)) return@launch

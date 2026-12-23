@@ -5,9 +5,9 @@ package com.reosha.player.viewmodels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.pages.BrowseResult
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.BrowseResult
 import com.reosha.player.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +31,7 @@ constructor(
 
     init {
         viewModelScope.launch {
-            YouTube.browse(browseId, params)
+            CatalogBackend.browse(browseId, params)
                 .onSuccess { page ->
                     result.value = page
                     loadCommunity(page)
@@ -61,7 +61,7 @@ constructor(
         coroutineScope {
             candidates.map { playlist ->
                 launch(Dispatchers.IO) {
-                    YouTube.playlist(playlist.id).onSuccess { detail ->
+                    CatalogBackend.playlist(playlist.id).onSuccess { detail ->
                         val songs = detail.songs.take(6)
                         if (songs.isNotEmpty()) {
                             resolved.add(

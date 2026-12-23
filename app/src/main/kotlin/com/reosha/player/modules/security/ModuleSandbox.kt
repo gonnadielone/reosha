@@ -3,6 +3,9 @@
 package com.reosha.player.modules.security
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.annotation.StringRes
+import com.reosha.player.App
+import com.reosha.player.R
 import com.reosha.player.constants.AlbumsFromLikedSongsKey
 import com.reosha.player.constants.AnimationSpeedKey
 import com.reosha.player.constants.AudioNormalizationKey
@@ -38,7 +41,6 @@ import com.reosha.player.constants.FloatingLyricsKey
 import com.reosha.player.constants.HiFiResamplerKey
 import com.reosha.player.constants.HiResOutputKey
 import com.reosha.player.constants.HideExplicitKey
-import com.reosha.player.constants.HideSettingsDescriptionsKey
 import com.reosha.player.constants.HideUpdateNoticeKey
 import com.reosha.player.constants.HideVideoSongsKey
 import com.reosha.player.constants.HomeStyle
@@ -99,10 +101,7 @@ import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
-/**
- * static gpu-dos check for module agsl/sksl shaders before skia compiles them.
- * blocks unbounded while/do loops, huge for-loop bounds, excessive texture taps, and directives.
- */
+// static gpu dos check for module shaders before skia compiles them, blocks unbounded loops, huge loop bounds, excessive texture taps and directives
 internal object ShaderSecurityGuard {
 
     const val MaxShaderBytes = 64 * 1024
@@ -118,35 +117,46 @@ internal object ShaderSecurityGuard {
     private val NumericLiteral = Regex("""-?\d+""")
     private val EvalCall = Regex("""\.\s*eval\s*\(""")
 
+    private fun reason(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        runCatching { App.string(id, *args) }.getOrDefault(fallback)
+
     /** returns null when safe, or a short reason why the shader was refused */
     fun validate(source: String): String? {
-        if (source.isBlank()) return "shader is empty"
-        if (source.toByteArray(Charsets.UTF_8).size > MaxShaderBytes) return "shader exceeds ${MaxShaderBytes / 1024} KB"
+        if (source.isBlank()) return reason(R.string.final_shader_empty, "shader is empty")
+        if (source.toByteArray(Charsets.UTF_8).size > MaxShaderBytes) {
+            return reason(R.string.final_shader_too_big, "shader exceeds ${MaxShaderBytes / 1024} KB", MaxShaderBytes / 1024)
+        }
         if (source.any { (it.code < 0x20 && it != '\n' && it != '\r' && it != '\t') || it.code == 0x7F }) {
-            return "shader contains illegal control characters"
+            return reason(R.string.final_shader_control_chars, "shader contains illegal control characters")
         }
         val stripped = stripComments(source)
         if (ForbiddenDirective.containsMatchIn(stripped)) {
-            return "preprocessor directive not allowed in module shader"
+            return reason(R.string.final_shader_directive, "preprocessor directive not allowed in module shader")
         }
         if (UnboundedLoop.containsMatchIn(stripped)) {
-            return "unbounded while/do loop not allowed in module shader"
+            return reason(R.string.final_shader_unbounded_while, "unbounded while/do loop not allowed in module shader")
         }
         val loops = ForHeader.findAll(stripped).toList()
         if (loops.size > MaxLoops) {
-            return "too many loops in module shader (max $MaxLoops)"
+            return reason(R.string.final_shader_too_many_loops, "too many loops in module shader (max $MaxLoops)", MaxLoops)
         }
         for (match in loops) {
             val cond = match.groupValues[2].trim()
-            if (cond.isEmpty()) return "unbounded for loop not allowed in module shader"
+            if (cond.isEmpty()) {
+                return reason(R.string.final_shader_unbounded_for, "unbounded for loop not allowed in module shader")
+            }
             val bounds = NumericLiteral.findAll(cond).mapNotNull { it.value.toIntOrNull() }.toList()
             if (bounds.any { abs(it) > MaxLoopIterations }) {
-                return "for loop bound exceeds sandbox limit ($MaxLoopIterations)"
+                return reason(
+                    R.string.final_shader_loop_bound,
+                    "for loop bound exceeds sandbox limit ($MaxLoopIterations)",
+                    MaxLoopIterations,
+                )
             }
         }
         val evals = EvalCall.findAll(stripped).count()
         if (evals > MaxEvalCalls) {
-            return "too many shader sample calls (max $MaxEvalCalls)"
+            return reason(R.string.final_shader_too_many_samples, "too many shader sample calls (max $MaxEvalCalls)", MaxEvalCalls)
         }
         return null
     }
@@ -155,37 +165,34 @@ internal object ShaderSecurityGuard {
         source.replace(BlockComment, " ").replace(LineComment, " ")
 }
 
-/**
- * strict allowlist of routes a module caller, button, menu item or custom settings page may open.
- * blocks login, backup, proxy, cipher, imports, diagnostics and any unknown or traversed route.
- */
+// strict allowlist of routes a module caller, button, menu item or custom settings page may open, blocks login, backup, proxy, cipher, imports, diagnostics and any unknown or traversed route
 internal object SafeModuleRoutes {
 
     private val PlainRoutes = setOf(
         // browsing & library
-        "home", "search_input", "library", "library/songs", "library/playlists", "library/added",
+        "home", "search_input", "library", "library/songs", "library/playlists", "library/added", "library/albums", "library/artists",
         "library/local/added", "library/local/albums", "library/local/artists", "library/local/playlists",
         "library/cached/added", "library/cached/albums", "library/cached/artists", "library/cached/playlists",
         "library/imported", "library/imported/playlists", "library/imported/albums",
         "history", "stats", "explore", "mood_and_genres", "new_release", "local_genre",
         "section_detail", "coming_soon",
         // safe settings destinations
-        "reosha_settings", "audio_lab", "equalizer", "audio_fx", "audio_stage", "audio_quality",
+        "mochy_settings", "audio_lab", "equalizer", "audio_fx", "audio_stage", "audio_quality",
         "audio_pass", "crossmix_settings", "playback_settings", "now_playing_settings",
         "general_settings", "customisation_settings", "gesture_settings", "storage_settings",
-        "integrations", "modules",
+        "integrations", "modules", "module_browser",
     )
 
     val SafeSettingsRoutes = setOf(
-        "reosha_settings", "audio_lab", "equalizer", "audio_fx", "audio_stage", "audio_quality",
+        "mochy_settings", "audio_lab", "equalizer", "audio_fx", "audio_stage", "audio_quality",
         "audio_pass", "crossmix_settings", "playback_settings", "now_playing_settings",
         "general_settings", "customisation_settings", "gesture_settings", "storage_settings",
-        "integrations", "modules",
+        "integrations", "modules", "module_browser",
     )
 
     private val Aliases = mapOf(
-        "settings" to "reosha_settings",
-        "settings_hub" to "reosha_settings",
+        "settings" to "mochy_settings",
+        "settings_hub" to "mochy_settings",
         "customisation" to "customisation_settings",
         "customization" to "customisation_settings",
         "appearance" to "customisation_settings",
@@ -208,6 +215,8 @@ internal object SafeModuleRoutes {
         "downloaded" to "auto_playlist/downloaded",
         "top" to "top_playlist/50",
         "cached" to "cache_playlist/cached",
+        "store" to "module_browser",
+        "module_store" to "module_browser",
     )
 
     private val AutoKinds = setOf("liked", "downloaded", "uploaded")
@@ -217,8 +226,8 @@ internal object SafeModuleRoutes {
     private val SensitivePrefixes = setOf(
         "login", "youtube_sync", "backup", "proxy_settings", "cipher_settings",
         "account_import", "import_sync", "import_providers", "import_tunemymusic", "import_progress",
-        "scrobble_service", "setup", "dev_playground", "experimental_settings",
-        "playback_diagnostics", "modules", "module",
+        "integrations_settings", "discord", "scrobble_service", "setup", "dev_playground", "experimental_settings",
+        "playback_diagnostics", "modules", "module", "module_browser",
     )
 
     /** validates and normalises a route a module asks to open; null when forbidden or malformed */
@@ -260,10 +269,7 @@ internal object SafeModuleRoutes {
     }
 }
 
-/**
- * strict allowlist of non-sensitive reosha preference keys a custom settings page may show and toggle.
- * accounts, cookies, passwords, tokens, proxy, backups, screenshot flags and dev tools are never here.
- */
+// strict allowlist of non sensitive preference keys a custom settings page may show and toggle, accounts, cookies, passwords, tokens, proxy, backups, screenshot flags and dev tools are never here
 internal object SafeAppSettings {
 
     sealed interface Spec {
@@ -343,13 +349,13 @@ internal object SafeAppSettings {
         ),
         Choice(
             "homestyle", "customisation", "Home style", "Top layout of the Home tab", HomeStyleKey,
-            default = HomeStyle.REOSHAY.name,
-            options = HomeStyle.entries.map { it.name to it.displayName },
+            default = HomeStyle.MOCHYY.name,
+            options = HomeStyle.entries.map { it.name to it.name },
         ),
         Choice(
             "playliststyle", "customisation", "Playlist style", "Header layout for playlists and albums", PlaylistStyleKey,
             default = PlaylistStyle.FLOW.name,
-            options = PlaylistStyle.entries.map { it.name to it.displayName },
+            options = PlaylistStyle.entries.map { it.name to it.name },
         ),
         Slider("coverrounding", "customisation", "Cover rounding", "Corner radius on album art", ThumbnailCornerRadiusKey, default = 16f, min = 0f, max = 45f, step = 1f, unit = "dp"),
         Choice(
@@ -387,7 +393,7 @@ internal object SafeAppSettings {
         Choice(
             "lyricsmotion", "lyrics", "Lyrics animation", "How the active line animates", LyricsMotionStyleKey,
             default = LyricsMotionStyle.MOTION.name,
-            options = LyricsMotionStyle.entries.map { it.name to it.displayName },
+            options = LyricsMotionStyle.entries.map { it.name to it.name },
         ),
         Toggle("lyricsbloom", "lyrics", "High quality bloom", "Extra soft glow pass on active lyrics", LyricsHighBloomKey, default = true),
         Toggle("lyricssoftlight", "lyrics", "Tinted lyrics", "Softly tint inactive lyrics with cover tones", LyricsSoftLightKey, default = true),
@@ -401,7 +407,7 @@ internal object SafeAppSettings {
         Toggle("youtubecaptiontranslation", "lyrics", "Translations from YouTube", "Use uploaded YouTube caption translations", YouTubeCaptionTranslationKey, default = true),
         Toggle("synclyricstovideo", "lyrics", "Sync lyrics to music videos", "Align lyric timestamps with video intros", SyncLyricsToVideoKey, default = false),
         Toggle("formatbadge", "now_playing", "Audio format badge", "Show codec badge beside the song title", ShowFormatBadgeKey, default = true),
-        Toggle("formatsamplerate", "now_playing", "Show sample rate", "Include sample rate in the format badge", ShowFormatSampleRateKey, default = false),
+        Toggle("formatsamplerate", "now_playing", "Show sample rate", "Include sample rate in the format badge", ShowFormatSampleRateKey, default = true),
 
         // canvas & video
         Toggle("animatedcanvas", "canvas", "Animated canvas", "Looping artwork motion on the player", CanvasThumbnailAnimationKey, default = true),
@@ -456,7 +462,6 @@ internal object SafeAppSettings {
         Toggle("hidevideosongs", "behaviour", "Hide video songs", "Filter music videos from artist shelves", HideVideoSongsKey, default = false),
         Toggle("albumsfromlikedsongs", "behaviour", "Albums from liked songs", "Show albums of liked tracks in Library", AlbumsFromLikedSongsKey, default = false),
         Toggle("localautometadata", "behaviour", "Local song auto metadata", "Match local files with artwork and lyrics", LocalSongAutoMetadataKey, default = false),
-        Toggle("hidesettingsdescriptions", "behaviour", "Hide settings descriptions", "Show titles only in settings lists", HideSettingsDescriptionsKey, default = false),
         Toggle("hideupdatenotice", "behaviour", "Hide update notice", "Suppress update banner popups", HideUpdateNoticeKey, default = false),
         Toggle("pausesearchhistory", "behaviour", "Pause search history", "Stop recording new searches", PauseSearchHistoryKey, default = false),
         Toggle("pauselistenhistory", "behaviour", "Pause listen history", "Stop recording listening history", PauseListenHistoryKey, default = false),
@@ -550,9 +555,7 @@ internal object SafeAppSettings {
     }
 }
 
-/**
- * runtime rate-limiting, sheet-nesting cap, and final-url secret check for module callers.
- */
+// runtime rate limiting, sheet nesting cap and final url secret check for module callers
 internal object ModuleActionGuard {
 
     const val MaxModuleSheetDepth = 2

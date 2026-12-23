@@ -38,7 +38,7 @@ import com.reosha.player.playback.MusicService
 import com.reosha.player.playback.MusicService.MusicBinder
 import com.reosha.player.playback.PlayerConnection
 import com.reosha.player.ui.launch.LaunchGate
-import com.reosha.player.ui.theme.ReoshaTheme
+import com.reosha.player.ui.theme.MochyTheme
 import com.reosha.player.utils.SyncUtils
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -79,10 +79,11 @@ class TvActivity : ComponentActivity() {
         // the phone's launch intro never plays here; work that waits for it (the youtube token) starts now
         LaunchGate.skip()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        com.reosha.player.ui.utils.ScreenProtection.follow(this)
         TvProfiles.load(this)
         val skipPicker = TvProfiles.takePickedBeforeRestart(this) && TvProfiles.active() != null
         setContent {
-            ReoshaTheme(darkTheme = true, pureBlack = true) {
+            MochyTheme(darkTheme = true, pureBlack = true) {
                 CompositionLocalProvider(LocalTvLink provides remember { TvLink(phoneSync, pairing) }) {
                     TvRoot(
                         player = playerConnection,
@@ -128,6 +129,12 @@ class TvActivity : ComponentActivity() {
         playerConnection?.isUiVisible?.value = false
         unbindService(serviceConnection)
         phoneSync.pause()
+        // free ui-only caches when the tv app leaves the screen while music keeps playing in the background
+        if (!isChangingConfigurations) {
+            (application as? com.reosha.player.App)?.let {
+                com.reosha.player.utils.AppMemory.onWindowHidden(it, it.applicationScope)
+            }
+        }
         super.onStop()
     }
 

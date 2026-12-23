@@ -5,7 +5,7 @@ package com.reosha.player.importer
 import android.content.Context
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.models.toMediaMetadata
-import com.music.innertube.models.SongItem
+import com.reosha.player.module.catalog.SongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,9 +73,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import com.reosha.player.ui.component.lookScreen
+import com.reosha.player.ui.component.lookTransitionGlitch
+import androidx.compose.ui.draw.drawWithCache
 import com.reosha.player.ui.utils.isWideLayout
 import com.reosha.player.link.isTelevision
-import com.reosha.player.ui.utils.stableStatusBars
 import com.reosha.player.ui.utils.stableSystemBars
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
@@ -89,9 +92,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -126,8 +133,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -139,9 +144,9 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.toBitmap
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint
 import com.reosha.player.R
 import com.reosha.player.constants.AppBarHeight
 import com.reosha.player.constants.DarkModeKey
@@ -153,7 +158,6 @@ import com.reosha.player.constants.CropAlbumArtKey
 import com.reosha.player.constants.GridItemsSizeKey
 import com.reosha.player.constants.GridItemSize
 import com.reosha.player.constants.SwipeToSongKey
-import com.reosha.player.constants.DisableScreenshotKey
 import com.reosha.player.constants.DynamicThemeKey
 import com.reosha.player.constants.EnableHighRefreshRateKey
 import com.reosha.player.constants.MiniPlayerBottomSpacing
@@ -163,6 +167,10 @@ import com.reosha.player.constants.SlimNavBarHeight
 import com.reosha.player.constants.SlimNavBarKey
 import com.reosha.player.constants.StopMusicOnTaskClearKey
 
+import com.reosha.player.core.updater.getAutoUpdateCheckSetting
+import com.reosha.player.core.updater.isNewerVersion
+import com.reosha.player.core.updater.saveUpdateAvailableState
+import com.reosha.player.core.updater.getUpdateNotificationsSetting
 import android.util.Log
 import androidx.compose.ui.platform.LocalContext
 import com.reosha.player.ui.component.GlassState
@@ -198,7 +206,7 @@ import com.reosha.player.ui.screens.DarkMode
 import com.reosha.player.ui.screens.NavigationTab
 import com.reosha.player.ui.theme.ColorSaver
 import com.reosha.player.ui.theme.DefaultThemeColor
-import com.reosha.player.ui.theme.ReoshaTheme
+import com.reosha.player.ui.theme.MochyTheme
 import com.reosha.player.ui.theme.extractThemeColor
 import com.reosha.player.ui.utils.appBarScrollBehavior
 import com.reosha.player.ui.utils.resetHeightOffset
@@ -279,6 +287,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var syncUtils: SyncUtils
 
+    @Inject
+    lateinit var sharedPlaylists: dagger.Lazy<com.reosha.player.social.SharedPlaylists>
+
+    @Inject
+    lateinit var essentialPacks: dagger.Lazy<com.reosha.player.modules.EssentialPacks>
+
     // made only when first used, so a phone with nothing paired never builds it on the way in
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.reosha.player.link.phone.PhoneLinkHost>
@@ -296,6 +310,7 @@ class MainActivity : ComponentActivity() {
 
     /** A fresh launch from the launcher plays the launch intro (ui/launch/LaunchIntro.kt). */
     private var introRequested = false
+    private var animationPreload: kotlinx.coroutines.Job? = null
 
     // keeps the app's animation speed following android's own animation scale while we're open
     private var systemScaleObserver: android.database.ContentObserver? = null
@@ -330,9 +345,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // each return to the app binds again, release the connection it replaces or its listener and poller keep running
+    // rebinding to the same service after a short trip away keeps the queue, listeners and screens intact
     private fun connectTo(binder: MusicBinder) {
         val previous = playerConnection
+        if (previous != null && previous.service === binder.service) {
+            com.reosha.player.link.LinkPlayer.connection = previous
+            return
+        }
         playerConnection = PlayerConnection(this, binder, database, lifecycleScope).also {
             // the retry above can land after onStop, so it starts resting if the app is already hidden
             it.isUiVisible.value = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
@@ -365,14 +384,18 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        selection.reset()
         playerConnection?.isUiVisible?.value = false
         if (!isTelevision() && com.reosha.player.link.phone.PhoneLinkHost.hasPairedDevices(this)) {
             phoneLink.get().appHidden()
         }
-        // drop the recorded backdrop display list and idle video players while the window is hidden
-        rootGlassState?.discard()
-        com.reosha.player.ui.player.video.YouTubeVideoSessions.releaseIdle()
-        if (!isChangingConfigurations) (application as? App)?.let { com.reosha.player.utils.AppMemory.onWindowHidden(it, it.applicationScope) }
+        if (isChangingConfigurations) {
+            com.reosha.player.ui.component.GlassState.discardAll()
+            com.reosha.player.ui.player.video.YouTubeVideoSessions.releaseIdle()
+        } else {
+            // the normal memory trim already discards the glass and idle videos
+            (application as? App)?.let { com.reosha.player.utils.AppMemory.onWindowHidden(it, it.applicationScope) }
+        }
         unbindService(serviceConnection)
         super.onStop()
     }
@@ -396,7 +419,17 @@ class MainActivity : ComponentActivity() {
         playerConnection?.dispose()
         playerConnection = null
         // closed for good while the music plays on: the covers decoded for this screen have nothing left to show on
-        if (isFinishing) coil3.SingletonImageLoader.get(this).memoryCache?.clear()
+        if (isFinishing) {
+            if (!isChangingConfigurations && !MusicService.isRunning) {
+                runCatching {
+                    dagger.hilt.android.EntryPointAccessors
+                        .fromApplication(applicationContext, com.reosha.player.di.SocialsEntryPoint::class.java)
+                        .together()
+                        .onAppClosing()
+                }
+            }
+            coil3.SingletonImageLoader.get(this).memoryCache?.clear()
+        }
     }
 
     // only a phone with something paired can be steering anything, so nothing of the link wakes up for everyone else
@@ -422,11 +455,17 @@ class MainActivity : ComponentActivity() {
     }
 
     // home can show the same playlist in two rows, so the card under the finger claims the page's grow animation before the tap lands
+    private val selection by lazy {
+        com.reosha.player.ui.component.SongSelection(window.decorView, ::dispatchToContent)
+    }
+
+    private fun dispatchToContent(event: MotionEvent) = super.dispatchTouchEvent(event)
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             com.reosha.player.ui.component.claimContainerTransformAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
         }
-        return super.dispatchTouchEvent(ev)
+        return selection.dispatch(ev)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -455,6 +494,13 @@ class MainActivity : ComponentActivity() {
         }
         introRequested = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
         if (introRequested) LaunchGate.begin() else LaunchGate.skip()
+        if (introRequested) {
+            animationPreload = lifecycleScope.launch {
+                com.reosha.player.ui.launch.preloadAnimations(applicationContext)
+            }
+        }
+        // kept in step with the icon in use, in case it was switched some way other than customisation
+        com.reosha.player.utils.AppIcons.syncSplash(this)
         // the first start after an import says so once the intro is out of the way
         com.reosha.player.importer.transfer.TransferRestore.takeRestoredNote(this)?.let { note ->
             lifecycleScope.launch {
@@ -476,21 +522,7 @@ class MainActivity : ComponentActivity() {
         moveOffOldLyricsShaderSwitch()
         followLookSettings()
 
-        lifecycleScope.launch {
-            dataStore.data
-                .map { it[DisableScreenshotKey] ?: false }
-                .distinctUntilChanged()
-                .collectLatest {
-                    if (it) {
-                        window.setFlags(
-                            WindowManager.LayoutParams.FLAG_SECURE,
-                            WindowManager.LayoutParams.FLAG_SECURE,
-                        )
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    }
-                }
-        }
+        com.reosha.player.ui.utils.ScreenProtection.follow(this)
 
         // our own animation scale goes into the window's recomposer, so the customize speed and the off switch reach every animation
         val motionRecomposer = window.decorView.createLifecycleAwareWindowRecomposer(
@@ -498,7 +530,7 @@ class MainActivity : ComponentActivity() {
             lifecycle,
         )
         setContent(parent = motionRecomposer) {
-            reoshaApp(
+            mochyApp(
                 playerConnection = playerConnection,
                 database = database,
                 downloadUtil = downloadUtil,
@@ -510,7 +542,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
     @Composable
-    private fun reoshaApp(
+    private fun mochyApp(
         playerConnection: PlayerConnection?,
         database: MusicDatabase,
         downloadUtil: DownloadUtil,
@@ -520,13 +552,37 @@ class MainActivity : ComponentActivity() {
         val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
         val context = LocalContext.current
 
-        // Automatic update checks are disabled in this fork: Reosha does not query upstream
-        // Reosha releases. Nothing about updates runs at launch or in the background.
+        LaunchedEffect(Unit) {
+            if (getAutoUpdateCheckSetting(context)) {
 
-        // "Keep screen on" (the player's menu, or a chevron button): the phone doesn't sleep while
-        // Reosha is on screen. A window flag only holds while the app is in front, which is the point.
+                delay(2000L)
+                // same cached lookup the version sheet and home prompt use, this app's own releases, launch time only and nothing about updates runs in the background
+                val channel = com.reosha.player.core.updater.updateChannel(context)
+                val release = com.reosha.player.core.updater.getLatestRelease(channel).getOrNull()
+                val isAvailable = release != null &&
+                    com.reosha.player.core.updater.isNewerThanInstalled(release.version)
+                saveUpdateAvailableState(context, isAvailable)
+
+                if (release != null && isAvailable && getUpdateNotificationsSetting(context)) {
+                    // At most three reminders per release (now, +2 weeks, +3 months).
+                    com.reosha.player.ui.screens.update.maybeNotifyUpdate(context, release)
+                }
+            }
+        }
+
+        // keep screen on from the player's menu or a chevron button, the window flag only holds whlie the app is in front which is the point
         val keepScreenOn by rememberPreference(com.reosha.player.constants.KeepScreenOn, defaultValue = false)
         val rootView = androidx.compose.ui.platform.LocalView.current
+        val mochyHaptics = com.reosha.player.ui.component.rememberMochyHaptics()
+        LaunchedEffect(Unit) {
+            dataStore.data.collect { prefs ->
+                com.reosha.player.ui.component.MochyHapticsConfig.enabled =
+                    prefs[com.reosha.player.constants.HapticsEnabledKey] ?: true
+                com.reosha.player.ui.component.MochyHapticsConfig.strength =
+                    prefs[com.reosha.player.constants.HapticStrengthKey]
+                        .toEnum(defaultValue = com.reosha.player.constants.HapticStrength.GENTLE)
+            }
+        }
         DisposableEffect(keepScreenOn) {
             rootView.keepScreenOn = keepScreenOn
             onDispose { rootView.keepScreenOn = false }
@@ -568,81 +624,70 @@ class MainActivity : ComponentActivity() {
         }
 
         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
-        // Pure black only makes sense on top of the dark scheme; forcing it in light mode
-        // paints a black background under light-mode colours and the app looks dark on a
-        // phone set to light.
+        // pure black only makes sense on the dark scheme, in light mode it paints black under light colours and the app looks dark on a phone set to light
         val pureBlack = pureBlackEnabled && useDarkTheme
 
         val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, defaultValue = DefaultThemeColor.toArgb())
         val selectedThemeColor = Color(selectedThemeColorInt)
 
-        var themeColor by rememberSaveable(stateSaver = ColorSaver) {
+        val themeColorState = rememberSaveable(stateSaver = ColorSaver) {
             mutableStateOf(selectedThemeColor)
         }
 
         LaunchedEffect(selectedThemeColor) {
             if (!enableDynamicTheme) {
-                themeColor = selectedThemeColor
+                themeColorState.value = selectedThemeColor
             }
         }
 
-        // the launch intro waits for this, so the whole app doesn't recompose for a new colour
-        // scheme halfway through it
+        // the launch intro waits for this so the whole app doesn't recompose for a new colour scheme halfway through it
         var themeSettled by remember { mutableStateOf(false) }
 
         LaunchedEffect(playerConnection, enableDynamicTheme, selectedThemeColor) {
             val playerConnection = playerConnection
             if (!enableDynamicTheme || playerConnection == null) {
-                themeColor = selectedThemeColor
+                themeColorState.value = selectedThemeColor
                 if (!enableDynamicTheme) themeSettled = true
                 return@LaunchedEffect
             }
 
-            // pause dynamic theme extraction while the activity is stopped so background track changes don't decode covers or recompose hidden ui
+            // share artwork color extraction through one coalesced repository so song switches decode once
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 playerConnection.service.currentMediaMetadata.collectLatest { song ->
-                    if (song?.thumbnailUrl != null) {
-                        withContext(Dispatchers.IO) {
-                            try {
-                                val result = imageLoader.execute(
-                                    ImageRequest.Builder(this@MainActivity)
-                                        .data(song.thumbnailUrl)
-                                        .size(112, 112)
-                                        .allowHardware(false)
-                                        .memoryCachePolicy(CachePolicy.DISABLED)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .networkCachePolicy(CachePolicy.ENABLED)
-                                        .crossfade(false)
-                                        .build()
-                                )
-                                themeColor = result.image?.toBitmap()?.extractThemeColor() ?: selectedThemeColor
-                            } catch (e: Exception) {
-
-                                themeColor = selectedThemeColor
-                            }
-                        }
+                    val url = song?.thumbnailUrl
+                    themeColorState.value = if (url != null) {
+                        com.reosha.player.ui.theme.ArtworkPaletteRepository
+                            .load(this@MainActivity, url)
+                            ?.themeColor ?: selectedThemeColor
                     } else {
-                        themeColor = selectedThemeColor
+                        selectedThemeColor
                     }
                     themeSettled = true
                 }
             }
         }
 
-        ReoshaTheme(
+        MochyTheme(
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
         ) {
-            BoxWithConstraints(
+            // a look theme's paper goes behind everything, and its screen shader over everything
+            val lookPaper = com.reosha.player.modules.skin.ActiveSkin.theme?.color { background }
+            val density = LocalDensity.current
+            val windowSize = LocalWindowInfo.current.containerSize
+            val config = LocalConfiguration.current
+            val rootMaxWidth = if (windowSize.width > 0) with(density) { windowSize.width.toDp() } else config.screenWidthDp.dp
+            val rootMaxHeight = if (windowSize.height > 0) with(density) { windowSize.height.toDp() } else config.screenHeightDp.dp
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                    .lookScreen()
+                    .background(lookPaper ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
             ) {
                 val glassState = remember { GlassState().also { rootGlassState = it } }
                 val hideAppChrome = remember { mutableStateOf(false) }
-                val detailAccentColor = remember { mutableStateOf<Color?>(null) }
+                val detailAccentState = remember { com.reosha.player.ui.theme.DetailAccentState() }
                 val focusManager = LocalFocusManager.current
-                val density = LocalDensity.current
                 val cutoutInsets = WindowInsets.displayCutout
 
                 @OptIn(ExperimentalLayoutApi::class)
@@ -650,8 +695,7 @@ class MainActivity : ComponentActivity() {
                 val bottomInset = with(density) { windowsInsets.getBottom(density).toDp() }
 
                 val navController = rememberNavController()
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }
+                SideEffect { this@MainActivity.navController = navController }
 
                 val navigationItems = remember {
                         Screens.MainScreens
@@ -674,13 +718,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // a look theme holds the splash's black until it has loaded and plays its own startup if it has one, so mochy's intro steps aside
+                val lookStartup = remember { introRequested && com.reosha.player.ui.launch.LookStartup.armed(this@MainActivity) }
+
                 // the intro flies the splash mark into Home's logo, so it plays only when Home is first
                 val launchIntro = remember {
-                    val plays = introRequested && (tabOpenedFromShortcut ?: defaultOpenTab) == NavigationTab.HOME
+                    val plays = introRequested && !lookStartup && (tabOpenedFromShortcut ?: defaultOpenTab) == NavigationTab.HOME
                     introPlays = plays
                     if (introRequested && !plays) LaunchGate.skip()
-                    // one launcher icon only now, so the intro always starts from the bare mark
-                    LaunchIntroState(plays)
+                    // an anime icon's splash shows the icon itself, so the intro bounces out of it; every other launch starts from the bare mark
+                    val icon = com.reosha.player.utils.AppIcons.launchedFrom(intent)?.takeIf(com.reosha.player.utils.AppIcons::splashShows)
+                    LaunchIntroState(plays, icon)
                 }
 
                 val topLevelScreens = remember {
@@ -712,40 +760,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val currentRoute by remember {
-                    derivedStateOf { navBackStackEntry?.destination?.route }
-                }
-
-                // the tab lit in the bar is read off the back stack every time, never remembered:
-                // a page belongs to the tab page under it, however it was reached
-                val backStack by navController.currentBackStack.collectAsState()
-                val selectedTabRoute by remember(navigationItems) {
-                    derivedStateOf { com.reosha.player.ui.component.owningTab(backStack, navigationItems) }
-                }
                 val tabOwnership = remember(navigationItems) {
                     com.reosha.player.ui.component.TabOwnership(navigationItems)
                 }
-                // every page's tab is noted while it's on the stack, so the slide still knows it
-                // after a tab switch has saved the page away
-                SideEffect { tabOwnership.update(backStack) }
-
-                val inSearchScreen by remember {
-                    derivedStateOf {
-                        currentRoute?.startsWith("search/") == true
-                    }
-                }
-                // "module/page" while one of a module's pages is open, so a look's own bar can keep it as a tab
-                val currentModulePage by remember {
-                    derivedStateOf {
-                        navBackStackEntry?.takeIf { it.destination.route == com.reosha.player.ui.screens.settings.modules.ModulePageRoutePattern }
-                            ?.arguments?.let { "${it.getString("id")}/${it.getString("page")}" }
-                    }
-                }
-                // a phone on its side or a tablet: the mini player and the tabs share one pill along the bottom
-                val wideBar = if (isWideLayout()) {
-                    com.reosha.player.ui.component.rememberWideBar(maxWidth, maxHeight, navigationItems.size)
+                // a phone on its side or a tablet: the mini player and the tabs share one pill along the bottom; check actual maxWidth too so a mid-rotation frame never feeds portrait width into the wide bar
+                val wideBar = if (isWideLayout() && rootMaxWidth >= 600.dp) {
+                    com.reosha.player.ui.component.rememberWideBar(rootMaxWidth, rootMaxHeight, navigationItems.size)
                 } else null
-                val miniPill = wideBar?.miniFrame ?: com.reosha.player.ui.component.PhoneMiniPill
+                // a look can bring its own pill, slimmer or wider than mochy's, and everything that leaves room for the mini player follows it
+                val moduleMiniPill = com.reosha.player.modules.skin.ActiveSkin.mini?.skin?.miniPill
+                val phoneMiniPill = remember(moduleMiniPill) {
+                    moduleMiniPill?.let {
+                        com.reosha.player.ui.component.MiniPillFrame(start = it.side, end = it.side, merged = false, withPrevious = false, height = it.height)
+                    } ?: com.reosha.player.ui.component.PhoneMiniPill
+                }
+                val miniPill = wideBar?.miniFrame ?: phoneMiniPill
+                val phoneMiniHeight = moduleMiniPill?.height ?: MiniPlayerHeight
 
                 // the row the tabs take along the bottom: the wide bar's shrinks with a short screen
                 val navRowHeight = wideBar?.rowHeight ?: NavigationBarHeight
@@ -757,104 +787,62 @@ class MainActivity : ComponentActivity() {
                         // level with the tabs, in the same pill
                         bottomInset + navPadding - wideBar.pillGap
                     } else {
-                        bottomInset + navPadding + MiniPlayerHeight
+                        bottomInset + navPadding + phoneMiniHeight
                     },
-                    expandedBound = maxHeight,
+                    expandedBound = rootMaxHeight,
                 )
 
                 PlayerSystemBarsSync(playerBottomSheetState)
 
+                // stop blurring the capsule once the bar is invisible
+                val chromeHidden = remember(playerBottomSheetState) {
+                    derivedStateOf { playerBottomSheetState.progress >= 0.6f }
+                }
+                // get a fresh backdrop just before the capsule starts coming back at sixty percent
+                val chromeCapturePaused = remember(playerBottomSheetState) {
+                    derivedStateOf { playerBottomSheetState.progress >= 0.65f }
+                }
                 val sharedBarRow = wideBar != null
                 val playerAwareWindowInsets = remember(
                     bottomInset,
                     navRowHeight,
                     playerBottomSheetState.isDismissed,
                     sharedBarRow,
+                    phoneMiniHeight,
                 ) {
                     var bottom = bottomInset + navRowHeight
                     // in the wide bar the mini player shares the tabs' row, so it takes no room of its own
-                    if (!playerBottomSheetState.isDismissed && !sharedBarRow) bottom += MiniPlayerHeight
+                    if (!playerBottomSheetState.isDismissed && !sharedBarRow) bottom += phoneMiniHeight
                     windowsInsets
                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                         .add(WindowInsets(top = AppBarHeight, bottom = bottom))
                 }
                 val topAppBarScrollBehavior = appBarScrollBehavior(
                     canScroll = {
-                        !inSearchScreen &&
+                        navController.currentDestination?.route?.startsWith("search/") != true &&
                             (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                     },
                 )
 
-                LaunchedEffect(navBackStackEntry) {
-                    if (inSearchScreen) {
-                        // navigation already decoded it, see searchRoute
-                        val searchQuery = navBackStackEntry?.arguments?.getString("query").orEmpty()
-                        onQueryChange(
-                            TextFieldValue(
-                                searchQuery,
-                                TextRange(searchQuery.length)
-                            )
-                        )
-                    } else if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route }) {
-                        onQueryChange(TextFieldValue())
-                    }
-
-                    if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route }) {
-                        if (navigationItems.fastAny { it.route == previousTab }) {
-                            topAppBarScrollBehavior.state.resetHeightOffset()
-                        }
-                    }
-
-                    topAppBarScrollBehavior.state.resetHeightOffset()
-
-                    navController.currentBackStackEntry?.destination?.route?.let {
-                        setPreviousTab(it)
-                    }
-                }
-
+                val currentPlayerBottomSheetState by androidx.compose.runtime.rememberUpdatedState(playerBottomSheetState)
+                // keep the mini player in sync with whichever song is loaded (this phone's or a steered device's), including when a persisted queue finishes restoring while a dismiss is still animating
                 LaunchedEffect(playerConnection) {
-                    val player = playerConnection?.player ?: return@LaunchedEffect
-                    if (player.currentMediaItem == null) {
-                        if (!playerBottomSheetState.isDismissed) {
-                            playerBottomSheetState.dismiss()
-                        }
-                    } else {
-                        if (playerBottomSheetState.isDismissed) {
-                            playerBottomSheetState.collapseSoft()
-                        }
-                    }
-                }
-
-                DisposableEffect(playerConnection, playerBottomSheetState) {
-                    val player = playerConnection?.player ?: return@DisposableEffect onDispose { }
-                    val listener = object : Player.Listener {
-                        override fun onMediaItemTransition(
-                            mediaItem: MediaItem?,
-                            reason: Int,
-                        ) {
-                            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
-                                mediaItem != null &&
-                                playerBottomSheetState.isDismissed
-                            ) {
-                                playerBottomSheetState.collapseSoft()
+                    val connection = playerConnection ?: return@LaunchedEffect
+                    kotlinx.coroutines.flow.combine(
+                        connection.mediaMetadata,
+                        connection.steeredSongId,
+                    ) { meta, steered -> meta != null || steered != null }
+                        .distinctUntilChanged()
+                        .collect { hasSong ->
+                            val sheet = currentPlayerBottomSheetState
+                            if (hasSong) {
+                                if (sheet.isDismissed || sheet.isDismissedOrDismissing) {
+                                    sheet.collapseSoft()
+                                }
+                            } else if (!sheet.isDismissed && !sheet.isDismissedOrDismissing) {
+                                sheet.dismiss()
                             }
                         }
-                    }
-                    player.addListener(listener)
-                    onDispose {
-                        player.removeListener(listener)
-                    }
-                }
-
-                var shouldShowTopBar by rememberSaveable { mutableStateOf(false) }
-
-                LaunchedEffect(navBackStackEntry) {
-                    val currentRoute = navBackStackEntry?.destination?.route
-                    shouldShowTopBar = currentRoute in topLevelScreens &&
-                        currentRoute != "settings" &&
-
-                        currentRoute != Screens.Search.route &&
-                        currentRoute != Screens.Home.route
                 }
 
                 val coroutineScope = rememberCoroutineScope()
@@ -881,14 +869,6 @@ class MainActivity : ComponentActivity() {
                     onDispose { removeOnNewIntentListener(listener) }
                 }
 
-                val currentTitleRes = remember(navBackStackEntry) {
-                    when (navBackStackEntry?.destination?.route) {
-                        Screens.Home.route -> R.string.music
-                        Screens.Search.route -> R.string.search
-                        else -> null
-                    }
-                }
-
                 val pauseListenHistory by rememberPreference(PauseListenHistoryKey, defaultValue = false)
                 // only whether there's any history at all: the count itself grows with every song played, and collecting it here recomposed the whole app on each song change
                 val hasEvents by remember(database) { database.eventCount().map { it > 0 }.distinctUntilChanged() }.collectAsState(initial = true)
@@ -907,28 +887,79 @@ class MainActivity : ComponentActivity() {
                 val swipeToSong by rememberPreference(SwipeToSongKey, false)
 
                 val setupCompleted by rememberPreference(com.reosha.player.constants.SetupCompletedKey, false)
+                val modulePackPrompted by rememberPreference(com.reosha.player.constants.ModulePackPromptedKey, false)
                 var forceShowSetup by remember { mutableStateOf(false) }
-                // Seeded once per process: a restored backup can say setup is done on an
-                // install that has never actually shown the wizard. Kept as state because
-                // finishing the wizard writes the marker and must dismiss it right away.
+                // seeded once per process since a restored backup can say setup is done on an install that never showed the wizard, kept as state so finishing the wizard dismisses it right away
                 var onboardedHere by remember { mutableStateOf(hasOnboardedOnThisInstall(context)) }
                 // with more than one profile, who's listening is asked before the intro plays
                 var choosingProfile by remember { mutableStateOf(com.reosha.player.ui.screens.profiles.ProfileGate.needed(context)) }
                 val profileSheet = remember { com.reosha.player.ui.screens.profiles.ProfileSheetController() }
-                // a restore from setup restarts reosha with setup already marked done, so setup comes back once for the tutorial and the card
+                val profileQuickPopup = remember { com.reosha.player.ui.screens.profiles.ProfileQuickPopupController() }
+                // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
                 var finishingSetup by remember { mutableStateOf(com.reosha.player.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
+                var showModulePackPrompt by remember { mutableStateOf(false) }
 
+                // Existing users updating to BYOS without any modulepack installed are sent once to the modulepack picker
+                LaunchedEffect(setupCompleted, onboardedHere, modulePackPrompted) {
+                    if (!setupCompleted || !onboardedHere || modulePackPrompted) {
+                        showModulePackPrompt = false
+                        return@LaunchedEffect
+                    }
+                    if (essentialPacks.get().hasAnyPack()) {
+                        dataStore.updateData { prefs ->
+                            prefs.toMutablePreferences().apply {
+                                set(com.reosha.player.constants.ModulePackPromptedKey, true)
+                            }
+                        }
+                        showModulePackPrompt = false
+                    } else {
+                        com.reosha.player.ui.launch.LaunchGate.awaitIntro()
+                        delay(120)
+                        showModulePackPrompt = true
+                    }
+                }
+
+
+                val chromeScrollCollapse = remember { com.reosha.player.ui.component.ChromeScrollCollapseState() }
+                val activeModuleBar = com.reosha.player.modules.skin.ActiveSkin.bar
+                val collapseDensity = LocalDensity.current
+                LaunchedEffect(activeModuleBar, collapseDensity) {
+                    val cfg = activeModuleBar?.bar?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
+                    chromeScrollCollapse.enabled = cfg != null
+                    chromeScrollCollapse.mergesMini = cfg?.mergeMini == true
+                    chromeScrollCollapse.thresholdPx = with(collapseDensity) { (cfg?.thresholdDp ?: 50.dp).toPx() }
+                    if (cfg == null) chromeScrollCollapse.expand()
+                }
+                // watch route changes off composition so navigating never recomposes the root shell
+                LaunchedEffect(navController, navigationItems, tabOwnership, topAppBarScrollBehavior, chromeScrollCollapse) {
+                    navController.currentBackStackEntryFlow.collect { entry ->
+                        tabOwnership.update(navController.currentBackStack.value)
+                        val route = entry.destination.route
+                        if (route?.startsWith("search/") == true) {
+                            val searchQuery = entry.arguments?.getString("query").orEmpty()
+                            onQueryChange(TextFieldValue(searchQuery, TextRange(searchQuery.length)))
+                        } else if (navigationItems.fastAny { it.route == route }) {
+                            onQueryChange(TextFieldValue())
+                        }
+                        topAppBarScrollBehavior.state.resetHeightOffset()
+                        chromeScrollCollapse.expand()
+                    }
+                }
 
                 CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalHapticFeedback provides mochyHaptics,
+                    com.reosha.player.ui.component.LocalMochyHaptics provides mochyHaptics,
+                    com.reosha.player.ui.component.LocalSongSelection provides selection,
                     LocalDatabase provides database,
-                    LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
+                    LocalContentColor provides (com.reosha.player.modules.skin.ActiveSkin.theme?.color { ink }
+                        ?: if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface)),
                     com.reosha.player.ui.component.LocalPlayerBottomSheetState provides playerBottomSheetState,
+                    com.reosha.player.ui.component.LocalChromeScrollCollapse provides chromeScrollCollapse,
 
                     LocalPlayerConnection provides playerConnection,
                     LocalGlassState provides glassState,
                     LocalHideAppChrome provides hideAppChrome,
-                    LocalDetailAccentColor provides detailAccentColor,
-                    LocalArtworkColor provides themeColor,
+                    com.reosha.player.ui.theme.LocalDetailAccentState provides detailAccentState,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides ShimmerTheme,
@@ -939,13 +970,18 @@ class MainActivity : ComponentActivity() {
                     LocalLaunchIntro provides launchIntro,
                     com.reosha.player.ui.component.LocalBlurQuality provides blurQuality,
                     com.reosha.player.ui.screens.profiles.LocalProfileSheet provides profileSheet,
+                    com.reosha.player.ui.screens.profiles.LocalProfileQuickPopup provides profileQuickPopup,
                 ) {
+                    Box(Modifier.fillMaxSize()) {
+                    ArtworkColorProvider(themeColorState) {
+                    val menuStateLocal = com.reosha.player.ui.component.LocalMenuState.current
+                    val bottomSheetPageStateLocal = com.reosha.player.ui.component.LocalBottomSheetPageState.current
+                    val zoomOutOverlayStateLocal = com.reosha.player.ui.component.LocalZoomOutOverlayState.current
+                    val popupStates = remember(menuStateLocal, bottomSheetPageStateLocal, zoomOutOverlayStateLocal) {
+                        listOf(menuStateLocal, bottomSheetPageStateLocal, zoomOutOverlayStateLocal)
+                    }
                     com.reosha.player.ui.component.PopupSheetHost(
-                        states = listOf(
-                            com.reosha.player.ui.component.LocalMenuState.current,
-                            com.reosha.player.ui.component.LocalBottomSheetPageState.current,
-                            com.reosha.player.ui.component.LocalZoomOutOverlayState.current,
-                        ),
+                        states = popupStates,
                     ) {
                     com.reosha.player.ui.screens.devices.DeviceIntegrationOpener(requests = openDevicesRequests)
                     // a phone paired before android 17 can't reach its devices until it's allowed on the wi-fi again
@@ -957,18 +993,34 @@ class MainActivity : ComponentActivity() {
                             navController.navigate("developer_space?person=$personIndex")
                         },
                     )
+                    com.reosha.player.ui.screens.donate.DonatePromptScheduler(
+                        enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup && !showModulePackPrompt,
+                    )
                         SetupWizardContainer(
-                            isVisible = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup,
+                            isVisible = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt,
+                            modulePackOnly = showModulePackPrompt && setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup,
+                            onModulePackDone = {
+                                showModulePackPrompt = false
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    dataStore.updateData { prefs ->
+                                        prefs.toMutablePreferences().apply {
+                                            set(com.reosha.player.constants.ModulePackPromptedKey, true)
+                                        }
+                                    }
+                                }
+                            },
                             onSetupCompleted = { username, uri ->
                                 markOnboardedOnThisInstall(context)
                                 onboardedHere = true
                                 finishingSetup = false
+                                showModulePackPrompt = false
                                 coroutineScope.launch(Dispatchers.IO) {
                                     val savedUriStr = uri?.let { com.reosha.player.ui.screens.profile.ProfileStore.copyPhoto(context, it) }.orEmpty()
 
                                     dataStore.updateData { prefs ->
                                         prefs.toMutablePreferences().apply {
                                             set(com.reosha.player.constants.SetupCompletedKey, true)
+                                            set(com.reosha.player.constants.ModulePackPromptedKey, true)
                                             // finishing after a restore hands back the restored name, which a blank one must not wipe
                                             if (username.isNotBlank()) {
                                                 set(com.reosha.player.constants.UsernameKey, username)
@@ -985,61 +1037,82 @@ class MainActivity : ComponentActivity() {
                             Scaffold(
                             snackbarHost = { SnackbarHost(snackbarHostState) },
                             topBar = {
-                                AnimatedVisibility(
-                                    visible = shouldShowTopBar,
-                                    enter = fadeIn(animationSpec = tween(durationMillis = 300)),
-                                    exit = fadeOut(animationSpec = tween(durationMillis = 200))
-                                ) {
-                                    Row {
-                                        val profilePicStr by rememberPreference(com.reosha.player.constants.ProfilePicUriKey, "")
-                                        TopAppBar(
-                                            navigationIcon = {},
-                                            title = {
-                                                Text(
-                                                    text = currentTitleRes?.let { stringResource(it) } ?: "",
-                                                    style = MaterialTheme.typography.titleLarge.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 24.sp
-                                                    ),
-                                                )
-                                            },
-                                            actions = {
-                                                if (showHistoryButton) {
-                                                    IconButton(onClick = { navController.navigate("history") }) {
-                                                        if (profilePicStr.isNotEmpty()) {
-                                                            coil3.compose.AsyncImage(
-                                                                model = if (profilePicStr.startsWith("file://")) profilePicStr else "file://$profilePicStr",
-                                                                contentDescription = stringResource(R.string.profile_label),
-                                                                modifier = Modifier
-                                                                    .size(32.dp)
-                                                                    .clip(CircleShape),
-                                                                contentScale = ContentScale.Crop
-                                                            )
-                                                        } else {
-                                                            Icon(
-                                                                painter = painterResource(R.drawable.music_history),
-                                                                contentDescription = stringResource(R.string.history)
-                                                            )
+                                // read the current route only inside the top bar so route changes skip the root scaffold
+                                com.reosha.player.ui.utils.OwnScope {
+                                    val entry by navController.currentBackStackEntryAsState()
+                                    val route = entry?.destination?.route
+                                    val shouldShowTopBar = route in topLevelScreens &&
+                                        route != "settings" &&
+                                        route != Screens.Search.route &&
+                                        route != Screens.Home.route
+                                    val currentTitleRes = when (route) {
+                                        Screens.Home.route -> R.string.music
+                                        Screens.Search.route -> R.string.search
+                                        else -> null
+                                    }
+                                    AnimatedVisibility(
+                                        visible = shouldShowTopBar && !com.reosha.player.ui.theme.LookTheme.hideTopBar,
+                                        enter = fadeIn(animationSpec = tween(durationMillis = 300)),
+                                        exit = fadeOut(animationSpec = tween(durationMillis = 200))
+                                    ) {
+                                        Row {
+                                            val profilePicStr by rememberPreference(com.reosha.player.constants.ProfilePicUriKey, "")
+                                            TopAppBar(
+                                                navigationIcon = {},
+                                                title = {
+                                                    Text(
+                                                        text = currentTitleRes?.let { stringResource(it) } ?: "",
+                                                        style = MaterialTheme.typography.titleLarge.copy(
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 24.sp
+                                                        ),
+                                                    )
+                                                },
+                                                actions = {
+                                                    if (showHistoryButton) {
+                                                        IconButton(onClick = { navController.navigate("history") }) {
+                                                            if (profilePicStr.isNotEmpty()) {
+                                                                coil3.compose.AsyncImage(
+                                                                    model = if (profilePicStr.contains("://")) profilePicStr else "file://$profilePicStr",
+                                                                    contentDescription = stringResource(R.string.profile_label),
+                                                                    modifier = Modifier
+                                                                        .size(32.dp)
+                                                                        .clip(CircleShape),
+                                                                    contentScale = ContentScale.Crop
+                                                                )
+                                                            } else {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.music_history),
+                                                                    contentDescription = stringResource(R.string.history)
+                                                                )
+                                                            }
                                                         }
                                                     }
-                                                }
-                                            },
-                                            scrollBehavior = topAppBarScrollBehavior,
-                                            colors = TopAppBarDefaults.topAppBarColors(
-                                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                scrolledContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            ),
-                                            modifier = Modifier.windowInsetsPadding(
-                                                cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
+                                                },
+                                                scrollBehavior = topAppBarScrollBehavior,
+                                                colors = TopAppBarDefaults.topAppBarColors(
+                                                    containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                    scrolledContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                ),
+                                                modifier = Modifier.windowInsetsPadding(
+                                                    cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
+                                                )
                                             )
-                                        )
+                                        }
                                     }
                                 }
                             },
                             bottomBar = {
+                                // only flips on wrapped, update and app manager so normal navigation never recomposes BottomSheetPlayer
+                                val hideBottomChrome by remember(navController) {
+                                    navController.currentBackStackEntryFlow
+                                        .map { isHiddenChromeRoute(it.destination.route) }
+                                        .distinctUntilChanged()
+                                }.collectAsState(initial = false)
+
                                 val onNavItemClick: (Screens, Boolean) -> Unit = remember(navController, coroutineScope, topAppBarScrollBehavior, playerBottomSheetState) {
                                     { screen: Screens, isSelected: Boolean ->
                                         if (playerBottomSheetState.isExpanded) {
@@ -1053,124 +1126,192 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                // Two quick taps on Search open its field, ready to type. (A hold used
-                                // to open song recognition, whose page is gone: it crashed the app.)
+                                // two quick taps on search open its field ready to type, a hold used to open song recognition whose page is gone and it crashed the app
                                 val onSearchDoubleTap: () -> Unit = remember(navController) {
                                     { navController.requestSearchFocus() }
                                 }
-
+                                val onOpenRoute: (String) -> Unit = remember(navController, playerBottomSheetState) {
+                                    { route ->
+                                        if (playerBottomSheetState.isExpanded) playerBottomSheetState.collapseSoft()
+                                        navController.navigateToTab(route)
+                                    }
+                                }
                                 val navBarTotalHeight = bottomInset + navRowHeight
 
-                                if (currentRoute != "wrapped" && currentRoute != "update") {
-
-                                    val detailAccent = LocalDetailAccentColor.current.value
-                                    val navScrimTint by androidx.compose.animation.animateColorAsState(
-                                        targetValue = detailAccent ?: Color.Black,
-                                        animationSpec = tween(500),
-                                        label = "navScrimTint"
-                                    )
+                                if (!hideBottomChrome) {
 
                                     Box {
 
                                         if (!hideAppChrome.value) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .launchRise(order = 3)
-                                                .fillMaxWidth()
-                                                .height(bottomInset + navPadding + 40.dp)
-                                                // the tint fades over 500 ms, read it while drawing so the bar doesn't recompose
-                                                .drawBehind {
-                                                    val tint = navScrimTint
-                                                    drawRect(
-                                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        // keep the detail-accent colour fade in its own scope and read it at draw time so transitions never recompose BottomSheetPlayer or the nav bar
+                                        com.reosha.player.ui.utils.OwnScope {
+                                            val detailAccent = com.reosha.player.ui.theme.LocalDetailAccentState.current
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .launchRise(order = 3)
+                                                    .fillMaxWidth()
+                                                    .height(bottomInset + navPadding + 40.dp)
+                                                    .drawWithCache {
+                                                        detailAccent.scrimHeightPx = size.height
+                                                        val mask = androidx.compose.ui.graphics.Brush.verticalGradient(
                                                             colors = listOf(
                                                                 Color.Transparent,
-                                                                tint.copy(alpha = 0.5f),
-                                                                tint.copy(alpha = 0.9f),
-                                                                tint
+                                                                Color.White.copy(alpha = 0.5f),
+                                                                Color.White.copy(alpha = 0.9f),
+                                                                Color.White
                                                             )
                                                         )
-                                                    )
-                                                }
-                                                .graphicsLayer {
-                                                    val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
-                                                    translationY = navBarTotalHeight.toPx() * progress
-                                                }
-                                        )
+                                                        onDrawBehind {
+                                                            val baseTint = com.reosha.player.ui.theme.LookTheme.background ?: Color.Black
+                                                            drawRect(
+                                                                brush = mask,
+                                                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                                                                    detailAccent.scrimColor(baseTint),
+                                                                    androidx.compose.ui.graphics.BlendMode.Modulate,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                    .graphicsLayer {
+                                                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                                        alpha = (1f - progress / 0.6f).coerceIn(0f, 1f)
+                                                        translationY = navBarTotalHeight.toPx() * progress.coerceAtMost(0.6f)
+                                                    }
+                                            )
+                                        }
 
                                         }
 
                                         if (!hideAppChrome.value) {
-                                        // the bar slides away as the player opens, every piece of it together
-                                        val barMotion = Modifier
+                                        // the player comes in front once the bar has faded out at 0.6, so a tap on its lyrics line never lands on the hidden tabs; read in placement so the flip doesn't recompose this screen
+                                        val playerAboveChrome = remember(playerBottomSheetState) {
+                                            derivedStateOf { playerBottomSheetState.progress >= 0.6f }
+                                        }
+                                        // the bar slides away as the player opens, and freezes translation past 0.6 once alpha reaches 0 so invisible chrome stops moving and firing layout callbacks
+                                        val barVisual = Modifier
                                             .align(Alignment.BottomCenter)
                                             .launchRise(order = 3)
                                             .height(bottomInset + navPadding)
                                             .graphicsLayer {
                                                 val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
-                                                translationY = navBarTotalHeight.toPx() * progress
-                                                alpha = (1f - progress / 0.6f).coerceIn(0f, 1f)
+                                                val a = (1f - progress / 0.6f).coerceIn(0f, 1f)
+                                                alpha = a
+                                                translationY = navBarTotalHeight.toPx() * progress.coerceAtMost(0.6f)
                                             }
-                                        // the wide pill shrinks onto the tabs while nothing is playing, read while laying out
-                                        val withPlayer = animateFloatAsState(
-                                            targetValue = if (playerBottomSheetState.isDismissed) 0f else 1f,
-                                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
-                                            label = "wideBarWithPlayer",
-                                        )
-                                        val withPlayerNow = remember(withPlayer) { { withPlayer.value } }
+                                        // the fading tabs ignore taps once the player starts opening, checked as each touch comes in; kept off the wide bar's full-width wrapper boxes so they never swallow touches meant for siblings underneath
+                                        val barTapGuard = Modifier.pointerInput(playerBottomSheetState) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    if (playerBottomSheetState.progress > 0.01f) event.changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                        val barMotion = barVisual.then(barTapGuard)
+                                        val chromeObscured = remember(chromeHidden) { { chromeHidden.value } }
+                                        val withPlayerNow: (() -> Float)? = if (wideBar != null) {
+                                            // the wide pill shrinks onto the tabs while nothing is playing, only allocated on tablets/landscape
+                                            val withPlayer = animateFloatAsState(
+                                                targetValue = if (playerBottomSheetState.isDismissed) 0f else 1f,
+                                                animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                                                label = "wideBarWithPlayer",
+                                            )
+                                            remember(withPlayer) { { withPlayer.value } }
+                                        } else null
 
-                                        if (wideBar != null) {
+                                        if (wideBar != null && withPlayerNow != null) {
                                             com.reosha.player.ui.component.WideBarBackground(
                                                 bar = wideBar,
                                                 withPlayer = withPlayerNow,
                                                 pureBlack = pureBlack,
-                                                modifier = barMotion.fillMaxWidth(),
+                                                modifier = barVisual.fillMaxWidth(),
+                                                obscured = chromeObscured,
                                             )
                                         }
 
+                                        // folding into a module bar, the bar's capsule takes this pill's exact place on the fold's first frame and reshapes from there, so this one steps aside instead of fading
+                                        val foldsMini = wideBar == null && chromeScrollCollapse.mergesMini
                                         CompositionLocalProvider(com.reosha.player.ui.component.LocalMiniPillFrame provides miniPill) {
+                                        // the whole player comes in front, its chevron menu and sheets with it; on the sheet alone it covered them and the chevron's menu opened unseen behind it
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .layout { measurable, constraints ->
+                                                    val placeable = measurable.measure(constraints)
+                                                    layout(placeable.width, placeable.height) {
+                                                        placeable.place(0, 0, zIndex = if (playerAboveChrome.value) 1f else 0f)
+                                                    }
+                                                },
+                                        ) {
                                             BottomSheetPlayer(
                                                 state = playerBottomSheetState,
                                                 navController = navController,
                                                 pureBlack = pureBlack,
-                                                modifier = Modifier.launchRise(order = 3),
+                                                modifier = Modifier
+                                                    .launchRise(order = 3)
+                                                    .then(
+                                                        if (foldsMini) {
+                                                            Modifier.graphicsLayer {
+                                                                val folded = if (chromeScrollCollapse.fold.value > 0.001f) 1f else 0f
+                                                                val opening = (playerBottomSheetState.progress / 0.04f).coerceIn(0f, 1f)
+                                                                alpha = 1f - folded * (1f - opening)
+                                                            }
+                                                        } else Modifier
+                                                    ),
                                             )
                                         }
+                                        }
 
-                                        if (wideBar != null) {
-                                            com.reosha.player.ui.component.WideBarTabs(
-                                                bar = wideBar,
-                                                withPlayer = withPlayerNow,
-                                                navigationItems = navigationItems,
-                                                selectedTabRoute = selectedTabRoute,
-                                                onItemClick = onNavItemClick,
-                                                onSearchDoubleTap = onSearchDoubleTap,
-                                                modifier = barMotion.fillMaxWidth(),
-                                            )
+                                        if (wideBar != null && withPlayerNow != null) {
+                                            com.reosha.player.ui.utils.OwnScope {
+                                                val backStack by navController.currentBackStack.collectAsState()
+                                                val selectedTabRoute by remember(navigationItems) {
+                                                    derivedStateOf { com.reosha.player.ui.component.owningTab(backStack, navigationItems) }
+                                                }
+                                                com.reosha.player.ui.component.WideBarTabs(
+                                                    bar = wideBar,
+                                                    withPlayer = withPlayerNow,
+                                                    navigationItems = navigationItems,
+                                                    selectedTabRoute = selectedTabRoute,
+                                                    onItemClick = onNavItemClick,
+                                                    onSearchDoubleTap = onSearchDoubleTap,
+                                                    modifier = barVisual.fillMaxWidth(),
+                                                    rowModifier = barTapGuard,
+                                                )
+                                            }
                                             com.reosha.player.ui.component.WideBarExtras(
                                                 bar = wideBar,
                                                 withPlayer = withPlayerNow,
                                                 shown = !playerBottomSheetState.isDismissed,
-                                                modifier = barMotion.fillMaxWidth(),
+                                                modifier = barVisual.fillMaxWidth(),
+                                                rowModifier = barTapGuard,
                                             )
                                         } else {
-                                            AppNavigationBar(
-                                                navigationItems = navigationItems,
-                                                currentRoute = currentRoute,
-                                                selectedTabRoute = selectedTabRoute,
-                                                onItemClick = onNavItemClick,
-                                                pureBlack = pureBlack,
-                                                slimNav = slimNav,
-                                                onSearchDoubleTap = onSearchDoubleTap,
-                                                currentPage = currentModulePage,
-                                                onOpenRoute = { route ->
-                                                    if (playerBottomSheetState.isExpanded) playerBottomSheetState.collapseSoft()
-                                                    navController.navigateToTab(route)
-                                                },
-                                                obscured = { playerBottomSheetState.progress > 0.001f },
-                                                modifier = barMotion,
-                                            )
+                                            // isolate nav route reads here so switching tabs only recomposes the bar, never the player sheet
+                                            com.reosha.player.ui.utils.OwnScope {
+                                                val navEntry by navController.currentBackStackEntryAsState()
+                                                val backStack by navController.currentBackStack.collectAsState()
+                                                val currentRoute = navEntry?.destination?.route
+                                                val selectedTabRoute by remember(navigationItems) {
+                                                    derivedStateOf { com.reosha.player.ui.component.owningTab(backStack, navigationItems) }
+                                                }
+                                                val currentModulePage = navEntry?.takeIf { it.destination.route == com.reosha.player.ui.screens.settings.modules.ModulePageRoutePattern }
+                                                    ?.arguments?.let { "${it.getString("id")}/${it.getString("page")}" }
+                                                AppNavigationBar(
+                                                    navigationItems = navigationItems,
+                                                    currentRoute = currentRoute,
+                                                    selectedTabRoute = selectedTabRoute,
+                                                    onItemClick = onNavItemClick,
+                                                    pureBlack = pureBlack,
+                                                    slimNav = slimNav,
+                                                    onSearchDoubleTap = onSearchDoubleTap,
+                                                    currentPage = currentModulePage,
+                                                    onOpenRoute = onOpenRoute,
+                                                    obscured = chromeObscured,
+                                                    modifier = barMotion,
+                                                )
+                                            }
                                         }
                                         }
                                     }
@@ -1178,6 +1319,7 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier
                                 .fillMaxSize()
+                                .nestedScroll(chromeScrollCollapse.nestedScrollConnection)
                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                         ) {
                             Row(Modifier.fillMaxSize()) {
@@ -1195,13 +1337,7 @@ class MainActivity : ComponentActivity() {
                                                 scaleY = scale
 
                                                 alpha = ((1f - p) / 0.25f).coerceIn(0f, 1f)
-                                                // While the player slides over it the app behind
-                                                // doesn't change, but the zoom made it redraw in
-                                                // full every frame - every image, every text glyph
-                                                // re-rasterised at the new scale, its own glass
-                                                // blurs. Kept in a layer, it is drawn once and the
-                                                // zoom and fade move that. Not once the player is
-                                                // fully open: at alpha 0 it isn't drawn at all.
+                                                // while the player slides over it the app behind doesn't change but the zoom redrew it in full every frame, kept in a layer it's drawn once and the zoom and fade move that, and at alpha 0 it isn't drawn at all
                                                 if (p < 0.999f) {
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                                                 }
@@ -1210,12 +1346,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                 ) {
 
-                                    // from the moment the player starts to open, not only once it's
-                                    // all the way up. While the sheet moves, the app behind is kept
-                                    // in one cached layer (above); anything still animating in it -
-                                    // the hero's video, the gacha's drift, the playing bars - made
-                                    // that whole layer render again on each of its frames, all
-                                    // through the open and the close
+                                    // from the moment the player starts to open, not only once it's all the way up, anything still animating in the cached app layer made it render again on every frame of the open and close
                                     val appContentObscured = remember(playerBottomSheetState) {
                                         derivedStateOf { playerBottomSheetState.progress > 0.001f }
                                     }
@@ -1223,41 +1354,83 @@ class MainActivity : ComponentActivity() {
                                     CompositionLocalProvider(
                                         LocalSharedTransitionScope provides this,
                                         LocalAppContentObscured provides appContentObscured,
-                                        // a module page standing in for one of reosha's opens things the way the page it replaces would
+                                        // a module page standing in for one of mochy's opens things the way the page it replaces would
                                         com.reosha.player.ui.screens.settings.modules.LocalModuleNavController provides navController,
                                     ) {
-                                    // the settings list stays at the left of a wide screen while its pages open beside it
-                                    val settingsPane = isWideLayout() &&
-                                        com.reosha.player.ui.screens.settings.showsSettingsPane(backStack, currentRoute)
                                     // one glass capture for both panes so the bar frosts what's under it (including any app-wide module background)
+                                    LaunchedEffect(glassState, navController) {
+                                        snapshotFlow {
+                                            com.reosha.player.ui.theme.LookTheme.noBlur || hideAppChrome.value
+                                        }.distinctUntilChanged().collect { hidden ->
+                                            if (hidden) glassState.discard()
+                                        }
+                                    }
+                                    LaunchedEffect(glassState, navController) {
+                                        navController.currentBackStackEntryFlow
+                                            .map { isHiddenChromeRoute(it.destination.route) }
+                                            .distinctUntilChanged()
+                                            .collect { hidden -> if (hidden) glassState.discard() }
+                                    }
                                     Box(
                                         Modifier
                                             .fillMaxSize()
                                             .windowInsetsPadding(WindowInsets.stableSystemBars.only(WindowInsetsSides.Horizontal))
-                                            .glassRoot(glassState, isActive = { playerBottomSheetState.progress < 0.999f })
+                                            // the zoom moves the whole layer without recording it again for every finger position
+                                            .glassRoot(
+                                                glassState,
+                                                isActive = {
+                                                    !com.reosha.player.ui.theme.LookTheme.noBlur &&
+                                                        !hideAppChrome.value &&
+                                                        !isHiddenChromeRoute(navController.currentDestination?.route) &&
+                                                        // keep the same capture through the visible part of the swipe, including a reversed drag
+                                                        (!glassState.hasBackdropContent ||
+                                                            (!chromeCapturePaused.value && !this@SharedTransitionLayout.isTransitionActive))
+                                                },
+                                            )
                                     ) {
-                                    com.reosha.player.ui.screens.settings.modules.ModuleAppBackground(
-                                        currentRoute = currentRoute,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                    Row(Modifier.fillMaxSize()) {
-                                    if (settingsPane) {
-                                        com.reosha.player.ui.screens.settings.SettingsListPane(
-                                            navController = navController,
-                                            selectedRoute = com.reosha.player.ui.screens.settings.settingsPaneSelection(backStack),
-                                        )
+                                    // skip route observation unless a look module actually supplied an app background
+                                    if (com.reosha.player.modules.skin.ActiveSkin.appBackground != null) {
+                                        com.reosha.player.ui.utils.OwnScope {
+                                            val bgEntry by navController.currentBackStackEntryAsState()
+                                            com.reosha.player.ui.screens.settings.modules.ModuleAppBackground(
+                                                currentRoute = bgEntry?.destination?.route,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
                                     }
-                                    // on its side the search field and its history stay at the left while the categories or results change beside it
-                                    if (com.reosha.player.ui.utils.isLandscapeLayout() &&
-                                        com.reosha.player.ui.screens.search.showsSearchPane(currentRoute)
-                                    ) {
-                                        com.reosha.player.ui.screens.search.SearchSidePane(
-                                            navController = navController,
-                                            currentRoute = currentRoute,
-                                            query = queryState,
-                                            onQueryChange = onQueryChange,
-                                            pureBlack = pureBlack,
-                                        )
+                                    Row(Modifier.fillMaxSize()) {
+                                    if (isWideLayout() && rootMaxWidth >= 600.dp) {
+                                        com.reosha.player.ui.utils.OwnScope {
+                                            val backStack by navController.currentBackStack.collectAsState()
+                                            val entry by navController.currentBackStackEntryAsState()
+                                            val route = entry?.destination?.route
+                                            if (com.reosha.player.ui.screens.settings.showsSettingsPane(backStack, route)) {
+                                                com.reosha.player.ui.screens.settings.SettingsListPane(
+                                                    navController = navController,
+                                                    selectedRoute = com.reosha.player.ui.screens.settings.settingsPaneSelection(backStack),
+                                                )
+                                            }
+                                            // on its side the search field and its history stay at the left while the categories or results change beside it
+                                            if (com.reosha.player.ui.utils.isLandscapeLayout() &&
+                                                com.reosha.player.ui.screens.search.showsSearchPane(route)
+                                            ) {
+                                                com.reosha.player.ui.screens.search.SearchSidePane(
+                                                    navController = navController,
+                                                    currentRoute = route,
+                                                    query = queryState,
+                                                    onQueryChange = onQueryChange,
+                                                    pureBlack = pureBlack,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val glitchActive = com.reosha.player.ui.theme.LookTheme.flickerMotion ||
+                                        com.reosha.player.ui.theme.LookTheme.glitchMotion
+                                    val navModifier = if (glitchActive) {
+                                        val glitchEntry by navController.currentBackStackEntryAsState()
+                                        Modifier.weight(1f).lookTransitionGlitch(glitchEntry?.destination?.route)
+                                    } else {
+                                        Modifier.weight(1f)
                                     }
                                     NavHost(
                                         navController = navController,
@@ -1267,8 +1440,7 @@ class MainActivity : ComponentActivity() {
                                             else -> Screens.Home
                                         }.route,
 
-                                        // each page slides by the tab it belongs to, not by its own route: an
-                                        // album open in the Library moves like the Library when you switch tabs
+                                        // each page slides by the tab it belongs to not its own route, so an album open in the library moves like the library when you switch tabs
                                         enterTransition = {
                                             defaultMotionEnter {
                                                 val stack = navController.currentBackStack.value
@@ -1276,9 +1448,9 @@ class MainActivity : ComponentActivity() {
                                                 val previousRouteIndex = tabOwnership.indexOf(initialState, stack)
 
                                                 if (currentRouteIndex == -1 || currentRouteIndex >= previousRouteIndex)
-                                                    slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                                    slideInHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeIn(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                                 else
-                                                    slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                                    slideInHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeIn(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                             }
                                         },
 
@@ -1289,9 +1461,9 @@ class MainActivity : ComponentActivity() {
                                                 val targetRouteIndex = tabOwnership.indexOf(targetState, stack)
 
                                                 if (targetRouteIndex == -1 || targetRouteIndex >= currentRouteIndex)
-                                                    slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                                    slideOutHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeOut(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                                 else
-                                                    slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                                    slideOutHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeOut(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                             }
                                         },
 
@@ -1302,9 +1474,9 @@ class MainActivity : ComponentActivity() {
                                                 val previousRouteIndex = tabOwnership.indexOf(initialState, stack)
 
                                                 if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
-                                                    slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                                    slideInHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeIn(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                                 else
-                                                    slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                                    slideInHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeIn(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                             }
                                         },
 
@@ -1315,12 +1487,12 @@ class MainActivity : ComponentActivity() {
                                                 val targetRouteIndex = tabOwnership.indexOf(targetState, stack)
 
                                                 if (currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex)
-                                                    slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                                    slideOutHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeOut(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                                 else
-                                                    slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                                    slideOutHorizontally(com.reosha.player.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeOut(com.reosha.player.ui.utils.MochyMotion.NavFade)
                                             }
                                         },
-                                        modifier = Modifier.weight(1f)
+                                        modifier = navModifier
                                     ) {
                                         navigationBuilder(
                                             navController = navController,
@@ -1339,27 +1511,51 @@ class MainActivity : ComponentActivity() {
                     }
                     }
 
-                    // "controlling living room tv" sits over the app at the top left, and steps aside while the player is open
-                    val playerOpen by remember { derivedStateOf { playerBottomSheetState.progress > 0.2f } }
-                    if (!playerOpen) {
-                        Box(Modifier.fillMaxSize()) {
-                            com.reosha.player.ui.screens.devices.ControllingPill(
-                                Modifier
-                                    .align(Alignment.TopStart)
-                                    .windowInsetsPadding(WindowInsets.stableStatusBars)
-                                    .padding(start = 12.dp, top = 4.dp),
-                            )
+                    // kept in its own scope so crossing progress 0.2 mid-spring never recomposes the root scaffold
+                    com.reosha.player.ui.utils.OwnScope {
+                        val playerOpen by remember { derivedStateOf { playerBottomSheetState.progress > 0.2f } }
+                        val steerPillLift = androidx.compose.animation.core.animateDpAsState(
+                            targetValue = 8.dp + when {
+                                wideBar != null -> bottomInset + navRowHeight
+                                playerBottomSheetState.isDismissed -> bottomInset + navPadding
+                                else -> bottomInset + navPadding + phoneMiniHeight
+                            },
+                            label = "steerPillLift",
+                        )
+                        if (!playerOpen) {
+                            Box(Modifier.fillMaxSize()) {
+                                com.reosha.player.ui.screens.devices.ControllingPill(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = miniPill.start.coerceAtLeast(0.dp))
+                                        .offset { androidx.compose.ui.unit.IntOffset(0, -steerPillLift.value.roundToPx()) },
+                                    navController = navController,
+                                )
+                            }
                         }
                     }
 
                     // action feedback ("Added to Queue", "Undo"...) drops in over the sheets too
                     com.reosha.player.ui.component.TopToastHost()
 
+                    com.reosha.player.ui.player.info.CacheFloatieHost()
+
+                    // a module's site check (monochrome's) comes up here only when it wants a tap
+                    com.reosha.player.ui.component.WebCheckCardHost()
+
                     // "share song" from any menu opens here, over the app and the player
                     com.reosha.player.ui.player.share.song.SongShareHost()
 
-                    // holding the id card on the Reosha page opens this, the card flies into it
+                    HomeUpdatePrompt(navController = navController)
+
+                    // monochrome's ask for support, once on a day it played fifteen songs, never over the open player
+                    com.reosha.player.ui.screens.settings.modules.MonochromeSupportPrompt(playerOpen = { playerBottomSheetState.progress > 0.2f })
+
+                    // holding the id card on the Mochy page opens this, the card flies into it
                     com.reosha.player.ui.screens.profiles.ProfileSheetHost(profileSheet)
+
+                    // tapping the top-bar profile icon expands this anchored popup out of the avatar
+                    com.reosha.player.ui.screens.profiles.ProfileQuickPopupHost(profileQuickPopup)
 
                     sharedSong?.let { song ->
                         playerConnection?.let {
@@ -1387,17 +1583,26 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchIntroOverlay(
-                        state = launchIntro,
-                        essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
-                        hold = choosingProfile,
-                    )
+                    com.reosha.player.ui.utils.OwnScope {
+                        LaunchIntroOverlay(
+                            state = launchIntro,
+                            animationPreload = animationPreload,
+                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
+                            hold = choosingProfile,
+                        )
+                    }
+
+                    com.reosha.player.ui.launch.KeepLookStartupArmed()
+                    com.reosha.player.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile)
 
                     // over the intro's mark, which holds still until someone's picked and then flies as usual
                     if (choosingProfile) {
                         com.reosha.player.ui.screens.profiles.WhosListening(onDone = { choosingProfile = false })
                     }
 
+                    }
+                    com.reosha.player.ui.component.SongSelectionOverlay(selection)
+                    }
                 }
             }
         }
@@ -1422,11 +1627,6 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun PlayerSystemBarsSync(state: BottomSheetState) {
-        // The open player hides the navigation bar: gone once the sheet sits at the top,
-        // back as soon as it heads down - not whenever it stops sitting exactly at the top
-        // (a resize it is catching up with), which brought the bar back over the open player.
-        val playerOpen = state.isExpanded
-        val playerHeadingDown = !state.isExpandedOrExpanding
         // the status bar goes too when customize's top bar is off, on every player style
         val (statusBarShown) = rememberPreference(com.reosha.player.constants.PlayerStatusBarKey, defaultValue = com.reosha.player.constants.PlayerStatusBarDefault)
         // the full video mode fills the screen sideways, a status bar down one side of it would cut into the picture
@@ -1444,54 +1644,66 @@ class MainActivity : ComponentActivity() {
         // customize's bottom bar brings the navigation bar back, except where it would cut into the video or glow by the bed
         val (navBarShown) = rememberPreference(com.reosha.player.constants.PlayerNavBarKey, defaultValue = com.reosha.player.constants.PlayerNavBarDefault)
         val hideNavBar = !navBarShown || playerStyle == com.reosha.player.constants.PlayerStyle.VIDEO || playerStyle.isBedside || surfaceFullscreen
-        // Back in the app (from Home, the recents, a dialog) it's hidden again: with
-        // gesture navigation a swipe from the bottom brings it back for good (see
-        // playerNavBarBehavior).
+        // back in the app from home, recents or a dialog it's hidden again, with gesture navigation a swipe from the bottom brings it back for good
         val windowFocused = LocalWindowInfo.current.isWindowFocused
-        LaunchedEffect(playerOpen, playerHeadingDown, windowFocused, hideNavBar) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
-            // one behaviour for both bars, set only here: the ipod used to set its own and broke the back swipe on gesture navigation
-            if (playerOpen && hideNavBar) {
-                controller.systemBarsBehavior = window.playerNavBarBehavior()
-                controller.hide(WindowInsetsCompat.Type.navigationBars())
-            } else if (playerHeadingDown || !hideNavBar) {
-                controller.show(WindowInsetsCompat.Type.navigationBars())
+        // the open player hides the navigation bar once the sheet sits at the top and brings it back as soon as it heads down, not whenever it stops exactly at the top which brought the bar back over the open player
+        LaunchedEffect(state, windowFocused, hideNavBar) {
+            if (!windowFocused) return@LaunchedEffect
+            snapshotFlow {
+                (if (state.isExpanded) 1 else 0) or (if (!state.isExpandedOrExpanding) 2 else 0)
+            }.distinctUntilChanged().collect { flags ->
+                val playerOpen = (flags and 1) != 0
+                val playerHeadingDown = (flags and 2) != 0
+                val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
+                // one behaviour for both bars, set only here: the ipod used to set its own and broke the back swipe on gesture navigation
+                if (playerOpen && hideNavBar) {
+                    controller.systemBarsBehavior = window.playerNavBarBehavior()
+                    controller.hide(WindowInsetsCompat.Type.navigationBars())
+                } else if (playerHeadingDown || !hideNavBar) {
+                    controller.show(WindowInsetsCompat.Type.navigationBars())
+                }
             }
         }
         // the status bar leaves during the last stretch of the open, so its slide runs with the player's instead of after it lands
-        val statusBarAway by remember(state) {
-            derivedStateOf { state.isExpanded || (state.isExpandedOrExpanding && state.progress > StatusBarLeavesAt) }
-        }
-        LaunchedEffect(statusBarAway, hideStatusBar, windowFocused) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
-            if (statusBarAway && hideStatusBar) {
-                controller.systemBarsBehavior = window.playerNavBarBehavior()
-                controller.hide(WindowInsetsCompat.Type.statusBars())
-            } else {
-                controller.show(WindowInsetsCompat.Type.statusBars())
+        LaunchedEffect(state, hideStatusBar, windowFocused) {
+            if (!windowFocused) return@LaunchedEffect
+            snapshotFlow {
+                state.isExpanded || (state.isExpandedOrExpanding && state.progress > StatusBarLeavesAt)
+            }.distinctUntilChanged().collect { statusBarAway ->
+                val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
+                if (statusBarAway && hideStatusBar) {
+                    controller.systemBarsBehavior = window.playerNavBarBehavior()
+                    controller.hide(WindowInsetsCompat.Type.statusBars())
+                } else {
+                    controller.show(WindowInsetsCompat.Type.statusBars())
+                }
             }
         }
-        // set before the bar ever hides and left alone after, so hiding it never moves the window off the camera strip; on its side the app always fills the strip, android left it a black bar
-        // a fullscreen surface coming and going doesn't count, or the window would shift every time it's toggled
+        // set before the bar ever hides and left alone after so hiding it never moves the window off the camera strip, and a fullscreen surface coming and going doesn't count or the window would shift each time
         LaunchedEffect(styleHidesStatusBar, portrait) {
             window.drawUnderCutout(!portrait || styleHidesStatusBar)
         }
-        // A bar a swipe brought back while the player stays open (Samsung's swipe-from-
-        // bottom gestures) goes away again after a moment, as the transient one does.
+        // a bar a swipe brought back while the player stays open goes away again after a moment like the transient one does
         val navBarsShown = WindowInsets.areNavigationBarsVisible
-        LaunchedEffect(playerOpen, navBarsShown, hideNavBar) {
-            if (!playerOpen || !navBarsShown || !hideNavBar) return@LaunchedEffect
-            delay(2_500)
-            WindowCompat.getInsetsController(window, window.decorView.rootView)
-                .hide(WindowInsetsCompat.Type.navigationBars())
+        LaunchedEffect(state, navBarsShown, hideNavBar) {
+            if (!navBarsShown || !hideNavBar) return@LaunchedEffect
+            snapshotFlow { state.isExpanded }.distinctUntilChanged().collectLatest { playerOpen ->
+                if (!playerOpen) return@collectLatest
+                delay(2_500)
+                WindowCompat.getInsetsController(window, window.decorView.rootView)
+                    .hide(WindowInsetsCompat.Type.navigationBars())
+            }
         }
         // same for a status bar pulled down over a player that hides it
         val statusBarsShown = WindowInsets.areStatusBarsVisible
-        LaunchedEffect(playerOpen, statusBarsShown, hideStatusBar) {
-            if (!playerOpen || !statusBarsShown || !hideStatusBar) return@LaunchedEffect
-            delay(2_500)
-            WindowCompat.getInsetsController(window, window.decorView.rootView)
-                .hide(WindowInsetsCompat.Type.statusBars())
+        LaunchedEffect(state, statusBarsShown, hideStatusBar) {
+            if (!statusBarsShown || !hideStatusBar) return@LaunchedEffect
+            snapshotFlow { state.isExpanded }.distinctUntilChanged().collectLatest { playerOpen ->
+                if (!playerOpen) return@collectLatest
+                delay(2_500)
+                WindowCompat.getInsetsController(window, window.decorView.rootView)
+                    .hide(WindowInsetsCompat.Type.statusBars())
+            }
         }
     }
 
@@ -1524,8 +1736,8 @@ class MainActivity : ComponentActivity() {
 
     // people who had the old lyrics shader switch off land on the matching shaderless lyric style, once
     private fun moveOffOldLyricsShaderSwitch() {
-        if (dataStore[com.reosha.player.constants.LyricsWaveAnimationKey] != false) return
         lifecycleScope.launch(Dispatchers.IO) {
+            if (dataStore[com.reosha.player.constants.LyricsWaveAnimationKey] != false) return@launch
             dataStore.edit { prefs ->
                 if (prefs[com.reosha.player.constants.LyricsWaveAnimationKey] != false) return@edit
                 val stored = prefs[com.reosha.player.constants.LyricsMotionStyleKey]
@@ -1537,7 +1749,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Audio files shared to Reosha from another app or a file manager are imported as local songs. */
+    /** Audio files shared to Mochy from another app or a file manager are imported as local songs. */
     private fun importSharedAudio(intent: Intent): Boolean {
         if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return false
         val uris = if (intent.action == Intent.ACTION_SEND) {
@@ -1560,10 +1772,39 @@ class MainActivity : ComponentActivity() {
                 }
             }
             com.reosha.player.ui.component.TopToaster.show(
-                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to Reosha",
+                if (done == 0) {
+                    getString(R.string.final_shared_audio_import_failed)
+                } else {
+                    resources.getQuantityString(R.plurals.final_shared_audio_imported, done, done)
+                },
             )
         }
         return true
+    }
+
+    // a mochy.fun playlist link: with an invite it joins you as a collaborator, without one it keeps a copy that follows the original
+    private fun openSharedPlaylist(remoteId: String, invite: String?, navController: NavHostController) {
+        com.reosha.player.ui.component.TopToaster.show(getString(R.string.playlist_opening), iconRes = R.drawable.queue_music)
+        lifecycle.coroutineScope.launch(Dispatchers.IO) {
+            val result = sharedPlaylists.get().open(remoteId, invite)
+            withContext(Dispatchers.Main) {
+                when (result) {
+                    is com.reosha.player.social.SharedResult.Ready -> navController.navigate("local_playlist/${result.playlistId}")
+                    is com.reosha.player.social.SharedResult.Refused -> com.reosha.player.ui.component.TopToaster.error(
+                        getString(
+                            when (result.code) {
+                                com.reosha.player.social.OfficialApp.UnofficialCode -> R.string.socials_unofficial
+                                "playlist_full" -> R.string.playlist_join_full
+                                "invite_expired", "no_such_invite" -> R.string.playlist_join_expired
+                                "signed_out" -> R.string.playlist_join_signed_out
+                                else -> R.string.playlist_open_failed
+                            },
+                        ),
+                    )
+                    com.reosha.player.social.SharedResult.Offline -> com.reosha.player.ui.component.TopToaster.error(getString(R.string.socials_offline))
+                }
+            }
+        }
     }
 
     private fun handleDeepLinkIntent(intent: Intent, navController: NavHostController) {
@@ -1582,11 +1823,21 @@ class MainActivity : ComponentActivity() {
         fun safeRouteId(raw: String?): String? =
             raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && !it.contains('/') && !it.contains("..") && !it.contains('?') && !it.contains('#') && !it.any(Char::isWhitespace) }
 
+        // mochy.fun links are mochy's own pages, checked before the youtube paths below that share names like "playlist"
+        if (uri.host.equals("mochy.fun", ignoreCase = true) || uri.host.equals("www.mochy.fun", ignoreCase = true)) {
+            val id = safeRouteId(uri.pathSegments.getOrNull(1))
+            when (uri.pathSegments.firstOrNull()) {
+                "user" -> id?.let { navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(it)) }
+                "playlist" -> id?.let { openSharedPlaylist(it, safeRouteId(uri.getQueryParameter("invite")), navController) }
+            }
+            return
+        }
+
         when (val path = uri.pathSegments.firstOrNull()) {
             "playlist" -> safeRouteId(uri.getQueryParameter("list"))?.let { playlistId ->
                 if (playlistId.startsWith("OLAK5uy_")) {
                     coroutineScope.launch(Dispatchers.IO) {
-                        YouTube.albumSongs(playlistId).onSuccess { songs ->
+                        CatalogBackend.albumSongs(playlistId).onSuccess { songs ->
                             safeRouteId(songs.firstOrNull()?.album?.id)?.let { browseId ->
                                 withContext(Dispatchers.Main) {
                                     navController.navigate("album/${android.net.Uri.encode(browseId)}")
@@ -1624,7 +1875,7 @@ class MainActivity : ComponentActivity() {
 
                 if (videoId != null) {
                     coroutineScope.launch(Dispatchers.IO) {
-                        YouTube.queue(listOf(videoId), playlistId).onSuccess { queue ->
+                        CatalogBackend.queue(listOf(videoId), playlistId).onSuccess { queue ->
                             withContext(Dispatchers.Main) {
                                 playerConnection?.playQueue(
                                     YouTubeQueue(
@@ -1639,7 +1890,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (playlistId != null) {
                     coroutineScope.launch(Dispatchers.IO) {
-                        YouTube.queue(null, playlistId).onSuccess { queue ->
+                        CatalogBackend.queue(null, playlistId).onSuccess { queue ->
                             val firstItem = queue.firstOrNull()
                             withContext(Dispatchers.Main) {
                                 playerConnection?.playQueue(
@@ -1674,15 +1925,10 @@ class MainActivity : ComponentActivity() {
 }
 
 val LocalDatabase = staticCompositionLocalOf<MusicDatabase> { error("No database provided") }
-val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
+val LocalPlayerConnection = androidx.compose.runtime.compositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
 val LocalGlassState = staticCompositionLocalOf<GlassState?> { null }
 
-/**
- * True while the app's screens are entirely covered (the player fully open). Animations that run
- * on their own forever - a playing indicator's bars, Home's hero video and gacha drift - wait it
- * out instead of drawing frames nobody can see. Only provided around the app's screens; the player
- * itself never sees it set.
- */
+// true while the app's screens are entirely covered by the fully open player, endless animations wait it out instead of drawing frames nobody can see, only provided around the app's screens
 val LocalAppContentObscured = staticCompositionLocalOf<androidx.compose.runtime.State<Boolean>> { AppContentNeverObscured }
 
 private object AppContentNeverObscured : androidx.compose.runtime.State<Boolean> {
@@ -1691,7 +1937,62 @@ private object AppContentNeverObscured : androidx.compose.runtime.State<Boolean>
 
 val LocalHideAppChrome = staticCompositionLocalOf { mutableStateOf(false) }
 
-val LocalPlayerAwareWindowInsets = staticCompositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
+private const val UpdateSnoozeWindowMillis = 24L * 60L * 60L * 1000L
+
+private fun isHiddenChromeRoute(route: String?): Boolean =
+    route == "wrapped" ||
+        route == "update" ||
+        route?.startsWith(com.reosha.player.ui.screens.settings.appmanager.AppManagerRoute) == true
+
+// keeps dynamic artwork colour reads out of the root activity scope so track changes don't recompose the whole app shell
+@Composable
+private fun ArtworkColorProvider(
+    colorState: androidx.compose.runtime.State<Color>,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalArtworkColor provides colorState.value, content = content)
+}
+
+@Composable
+private fun HomeUpdatePrompt(navController: NavHostController) {
+    val context = LocalContext.current
+    val autoCheckEnabled = remember(context) { getAutoUpdateCheckSetting(context) }
+    if (!autoCheckEnabled) return
+    val onHome by remember(navController) {
+        navController.currentBackStackEntryFlow
+            .map { it.destination.route == Screens.Home.route }
+            .distinctUntilChanged()
+    }.collectAsState(initial = true)
+    if (!onHome) return
+    val (noticeHidden) = rememberPreference(com.reosha.player.constants.HideUpdateNoticeKey, defaultValue = false)
+    if (noticeHidden) return
+
+    val updateState by com.reosha.player.ui.screens.update.rememberUpdateState(deferForLaunch = true)
+
+    val (snoozedAt, setSnoozedAt) = rememberPreference(
+        com.reosha.player.constants.UpdatePromptSnoozedAtKey,
+        defaultValue = 0L,
+    )
+    val (userName) = rememberPreference(com.reosha.player.constants.UsernameKey, "")
+
+    var dismissed by rememberSaveable { mutableStateOf(false) }
+
+    val release = (updateState as? com.reosha.player.core.updater.UpdateState.Available)?.release
+    val snoozeExpired = System.currentTimeMillis() - snoozedAt > UpdateSnoozeWindowMillis
+
+    if (release != null && snoozeExpired && !dismissed) {
+        com.reosha.player.ui.screens.update.UpdatePromptSheet(
+            release = release,
+            userName = userName,
+            onSnooze = {
+                setSnoozedAt(System.currentTimeMillis())
+                dismissed = true
+            },
+            onDismiss = { dismissed = true },
+        )
+    }
+}
+val LocalPlayerAwareWindowInsets = androidx.compose.runtime.compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalCropAlbumArt = compositionLocalOf { false }
@@ -1699,34 +2000,19 @@ val LocalGridItemSize = compositionLocalOf { GridItemSize.BIG }
 val LocalSwipeToSong = compositionLocalOf { false }
 val LocalIsPlayerExpanded = compositionLocalOf { false }
 
-/**
- * Colour extracted from the current track's artwork.
- *
- * Exposed so Material 3 surfaces in the player can be seeded from the music rather than the device
- * wallpaper - which is the whole point of the M3 player styles.
- */
+// colour taken from the current track's artwork so the player's material 3 surfaces can be seeded from the music rather than the wallpaper
 val LocalArtworkColor = androidx.compose.runtime.compositionLocalOf { DefaultThemeColor }
 
 val LocalDetailAccentColor = staticCompositionLocalOf<androidx.compose.runtime.MutableState<Color?>> {
     androidx.compose.runtime.mutableStateOf(null)
 }
 
-/**
- * How the navigation bar hidden under the open player comes back. The transient mode (a swipe
- * shows it over the player for a moment) is the nicer one, but with gesture navigation the system
- * turns the back gesture off while a bar is hidden that way: the first back swipe only brought the
- * bar in, and for many the open player looked impossible to close. The default mode keeps the
- * back gesture working with the bar hidden, so gesture navigation gets that one; buttons (a bar
- * you can tap) keep the transient mode. Gesture navigation is told apart by the bar having
- * nothing tappable in it - known for certain from Android 11, where the hidden bar's insets can
- * be read.
- */
 // how far open the player is when its status bar starts sliding away
 private const val StatusBarLeavesAt = 0.82f
 
-// with the status bar hidden android 9 to 14 paints a notched phone's camera strip black unless the window may draw there
+// with the status bar hidden android 9 to 14 paints a notched phone's camera strip black unless the window may draw there; android 15+ enforces ALWAYS for edge-to-edge and rejects SHORT_EDGES/DEFAULT
 private fun android.view.Window.drawUnderCutout(on: Boolean) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
     val mode = if (on) {
         WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     } else {
@@ -1736,6 +2022,7 @@ private fun android.view.Window.drawUnderCutout(on: Boolean) {
     attributes = attributes.apply { layoutInDisplayCutoutMode = mode }
 }
 
+// how the navigation bar hidden under the open player comes back, gesture navigation gets the default mode because the transient one turns the back gesture off and the player looked impossible to close, buttons keep the transient mode
 private fun android.view.Window.playerNavBarBehavior(): Int {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         val tappable = androidx.core.view.ViewCompat.getRootWindowInsets(decorView)

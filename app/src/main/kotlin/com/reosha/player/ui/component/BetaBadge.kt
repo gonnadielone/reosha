@@ -4,7 +4,6 @@ package com.reosha.player.ui.component
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,6 +13,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reosha.player.R
+import com.reosha.player.ui.theme.CircleShape
 
 /** [label] in a thin pill of [color], a yellow "BETA" unless told otherwise */
 @Composable

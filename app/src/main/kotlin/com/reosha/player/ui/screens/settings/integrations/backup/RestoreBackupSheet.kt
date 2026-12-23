@@ -1,4 +1,4 @@
-// the restore sheet: every backup in the cloud, newest first, pick one and reosha swaps it in and restarts
+// the restore sheet: every backup in the cloud, newest first, pick one and mochy swaps it in and restarts
 
 package com.reosha.player.ui.screens.settings.integrations.backup
 
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,11 +39,13 @@ import com.reosha.player.backup.CloudBackupFile
 import com.reosha.player.ui.component.SheetPillButton
 import com.reosha.player.ui.screens.search.SearchColors
 import com.reosha.player.ui.screens.settings.storage.formatSize
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import com.reosha.player.viewmodels.CloudBackupList
 import com.reosha.player.viewmodels.CloudBackupViewModel
 
 private val ProblemColor = Color(0xFFFF8A80)
-private val RowShape = RoundedCornerShape(14.dp)
+private val RowShape by squarable { RoundedCornerShape(14.dp) }
 
 @Composable
 internal fun RestoreBackupContent(viewModel: CloudBackupViewModel) {
@@ -61,7 +62,7 @@ internal fun RestoreBackupContent(viewModel: CloudBackupViewModel) {
 
         val current = list
         when {
-            // a restore that's running owns the sheet until reosha restarts
+            // a restore that's running owns the sheet until mochy restarts
             progress != null -> Notice(progress)
             current is CloudBackupList.Loading -> Notice(stringResource(R.string.backup_restore_loading))
             current is CloudBackupList.Failed -> {

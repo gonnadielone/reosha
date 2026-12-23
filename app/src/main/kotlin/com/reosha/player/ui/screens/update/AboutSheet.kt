@@ -1,4 +1,4 @@
-// about app, upstream credits and license sheets pushed from the version sheet or the reosha page
+// about app, upstream credits and license sheets pushed from the version sheet or the mochy page
 
 package com.reosha.player.ui.screens.update
 
@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -65,12 +63,15 @@ import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.pressBounce
 import com.reosha.player.ui.player.menu.MenuRowSurface
+import com.reosha.player.ui.screens.donate.showSupportSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import com.reosha.player.ui.component.sheetHandleRoom
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 @Immutable
 private data class LeadDevEntry(
@@ -217,7 +218,7 @@ private val Licenses =
     listOf(
         LicenseEntry(
             tag = "GPL-3.0 · Offline",
-            title = "Reosha Music · GNU General Public License v3.0",
+            title = "Mochy Music · GNU General Public License v3.0",
             subtitle = "Free and open source software, full license bundled offline",
             url = "$GithubRepoUrl/blob/main/LICENSE",
             assetPath = Gpl3Asset,
@@ -334,6 +335,13 @@ private val Licenses =
             assetPath = Lgpl21Asset,
         ),
         LicenseEntry(
+            tag = "BSD-3-Clause",
+            title = "libFLAC · BSD 3-Clause License",
+            subtitle = "by Josh Coalson & the Xiph.Org Foundation · Audio Pass native FLAC decoder",
+            url = "https://github.com/xiph/flac/blob/master/COPYING.Xiph",
+            assetPath = ThirdPartyNoticesAsset,
+        ),
+        LicenseEntry(
             tag = "Unlicense / MIT / ISC",
             title = "yt-dlp/ejs, astring & meriyah",
             subtitle = "bundled YouTube JS challenge solver libraries",
@@ -403,7 +411,7 @@ private suspend fun fetchContributors(): List<ContributorEntry> {
                     connectTimeout = 8_000
                     readTimeout = 8_000
                     setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "reosha-android")
+                    setRequestProperty("User-Agent", "mochy-android")
                 }
             try {
                 val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
@@ -482,7 +490,7 @@ private fun ColumnScope.AboutSheetContent(
     Box(Modifier.fillMaxWidth()) {
         // zero-size layout places the spinning ring behind the top icon without pushing the column down
         VersionRing(
-            text = "REOSHA $installed",
+            text = "MOCHY $installed",
             scrollProgress = { scrollState.value / ringScrollRangePx },
             modifier =
                 Modifier
@@ -524,7 +532,7 @@ private fun ColumnScope.AboutSheetContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_reosha_symbol),
+                        painter = painterResource(R.drawable.ic_mochy_mark),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(38.dp),
@@ -540,7 +548,7 @@ private fun ColumnScope.AboutSheetContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.about_reosha_music_version, installed),
+                    text = stringResource(R.string.about_mochy_music_version, installed),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp,
@@ -566,19 +574,14 @@ private fun ColumnScope.AboutSheetContent(
                 )
             }
 
-            // the fork credit, kept visible per the project's credit rules
-            Text(
-                text = stringResource(R.string.reosha_fork_credit),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier.padding(top = 10.dp),
-            )
-
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_actions))
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AboutPillRow(
+                    text = stringResource(R.string.about_support_me),
+                    onClick = { popup.showSupportSheet() },
+                )
                 AboutPillRow(
                     text = stringResource(R.string.about_github),
                     onClick = { context.openUrl(GithubRepoUrl) },

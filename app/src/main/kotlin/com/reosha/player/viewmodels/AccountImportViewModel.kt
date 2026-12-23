@@ -3,6 +3,7 @@
 package com.reosha.player.viewmodels
 
 import android.content.Context
+import com.reosha.player.R
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,14 +23,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * The Import settings page's account import; all the work is in [AccountImportSession]. Opened by a
- * Re-sync instead, it signs in the same way and reads just the playlists being re-synced: one
- * playlist's, or with Re-sync all, every one this service has.
- */
+// the import settings page's account import with all the work in the account import session, opened by a re-sync instead it signs in the same way and reads just the playlists being re-synced, one playlist's or with re-sync all every one this service has
 @HiltViewModel
 class AccountImportViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val playlistResync: PlaylistResync,
 ) : ViewModel() {
@@ -70,14 +67,22 @@ class AccountImportViewModel @Inject constructor(
                     listOfNotNull(playlistResync.target(arg))
                 }
                 if (targets.isEmpty()) {
-                    _resyncStart.value = ResyncStart.Failed("There's nothing from ${service.label} to re-sync any more.")
+                    _resyncStart.value = ResyncStart.Failed(
+                        context.getString(R.string.s3_resync_nothing_from_service, service.label),
+                    )
                     return@launch
                 }
                 session.startResync(targets)
                 session.resyncReads.filterNotNull().collect { result ->
                     missingFromAccount = result.missing
                     _resyncStart.value = if (result.reads.isEmpty()) {
-                        ResyncStart.Failed("Couldn't find ${result.missing.joinToString(", ")} in your ${service.label} library.")
+                        ResyncStart.Failed(
+                            context.getString(
+                                R.string.s3_resync_missing_from_library,
+                                result.missing.joinToString(", "),
+                                service.label,
+                            ),
+                        )
                     } else {
                         playlistResync.startWithReads(result.reads)
                     }

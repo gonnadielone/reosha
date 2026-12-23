@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,6 +36,7 @@ import com.reosha.player.R
 import com.reosha.player.backup.CloudKind
 import com.reosha.player.ui.component.revealOnAppear
 import com.reosha.player.ui.component.rememberRevealSeenState
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 // the clouds a backup can come back from, the same ones the backup page offers
 internal val OnboardingClouds = listOf(CloudKind.Dropbox, CloudKind.WebDav)
@@ -87,6 +87,7 @@ private fun PathCard(icon: Painter, title: String, description: String, onClick:
 /** [waiting] is the cloud being signed in to, [message] a line under the choices (a problem, or where to finish signing in) */
 @Composable
 internal fun WelcomeBackPage(
+    driveAvailable: Boolean,
     waiting: CloudKind?,
     message: String?,
     isProblem: Boolean,
@@ -95,16 +96,17 @@ internal fun WelcomeBackPage(
     onBack: () -> Unit,
 ) {
     val seen = rememberRevealSeenState()
+    val clouds = if (driveAvailable) OnboardingClouds + CloudKind.GoogleDrive else OnboardingClouds
     OnboardingPage(
         badge = {
-            Icon(painterResource(R.drawable.ic_reosha_symbol), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
+            Icon(painterResource(R.drawable.ic_mochy_mark), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
         },
         title = stringResource(R.string.onb_welcome_back_title),
         subtitle = stringResource(R.string.onb_welcome_back_subtitle),
         footer = { OnbButton(stringResource(R.string.onb_go_back), onClick = onBack, style = OnbButtonStyle.Secondary) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OnboardingClouds.forEachIndexed { index, kind ->
+            clouds.forEachIndexed { index, kind ->
                 BackRow(
                     icon = painterResource(if (kind == CloudKind.WebDav) R.drawable.storage else R.drawable.cloud),
                     label = stringResource(R.string.onb_log_in_to),
@@ -122,7 +124,7 @@ internal fun WelcomeBackPage(
                 description = stringResource(R.string.onb_import_local_desc),
                 busy = false,
                 onClick = onLocal,
-                modifier = Modifier.revealOnAppear("local", seen, delayMillis = OnboardingClouds.size * CardStaggerMillis),
+                modifier = Modifier.revealOnAppear("local", seen, delayMillis = clouds.size * CardStaggerMillis),
             )
             AnimatedContent(
                 targetState = message,

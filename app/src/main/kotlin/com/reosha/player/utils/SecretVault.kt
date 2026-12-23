@@ -24,10 +24,12 @@ object SecretVault {
     const val DefaultDomain = "default"
     const val SettingsDomain = "settings"
     const val CloudBackupDomain = "cloud_backup"
+    const val ModuleFeedDomain = "module_feed"
     const val LinkDomain = "link"
+    const val SocialDomain = "social"
 
-    private const val LegacyAlias = "reosha_secrets"
-    private const val AliasPrefix = "reosha_k_"
+    private const val LegacyAlias = "mochy_secrets"
+    private const val AliasPrefix = "mochy_k_"
     private const val KeyFileName = ".vault_k"
     private const val PrefixV1 = "enc1:"
     private const val PrefixV2 = "enc2:"
@@ -113,7 +115,7 @@ object SecretVault {
         if (cached != null && cached.first === master) return cached.second
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(master, "HmacSHA256"))
-        val derived = mac.doFinal("reosha-vault-v2:$domain".toByteArray(Charsets.UTF_8))
+        val derived = mac.doFinal("mochy-vault-v2:$domain".toByteArray(Charsets.UTF_8))
         val key = SecretKeySpec(derived, "AES")
         domainKeys[domain] = master to key
         return key

@@ -2,6 +2,8 @@
 
 package com.reosha.player.api
 
+import com.reosha.player.App
+import com.reosha.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -40,16 +42,17 @@ object OpenRouterStreamingService {
         apiKey: String,
         baseUrl: String,
         model: String,
-        mode: String
+        mode: String,
+        extraInstructions: String = "",
     ): Flow<StreamChunk> = flow {
         if (text.isBlank()) {
-            emit(StreamChunk.Error("Input text is empty"))
+            emit(StreamChunk.Error(App.string(R.string.s3_translate_input_empty)))
             return@flow
         }
 
         val resolvedUrl = baseUrl.trim().ifBlank { "https://openrouter.ai/api/v1/chat/completions" }.toHttpUrlOrNull()
-        if (resolvedUrl == null || !resolvedUrl.isHttps) {
-            emit(StreamChunk.Error("Custom API URL must use HTTPS"))
+        if (resolvedUrl == null || !TranslationProviders.allowsUrl(resolvedUrl)) {
+            emit(StreamChunk.Error(App.string(R.string.s3_translate_https_required)))
             return@flow
         }
 
@@ -70,6 +73,23 @@ CRITICAL RULES:
 6. If uncertain, provide best approximation but maintain line count"""
 
             val userPrompt = when (mode) {
+                "Romanized" -> """Romanize/transliterate the following $lineCount lines into simple Latin script using ONLY basic English letters (a-z, A-Z).
+
+CRITICAL REQUIREMENTS:
+- Use ONLY simple ASCII characters (a-z, A-Z, 0-9, basic punctuation)
+- NO special characters like ā, ī, ū, ñ, ç, etc.
+- NO diacritics or accent marks
+- If text is already in Latin script, return it UNCHANGED
+- For non-Latin scripts (Hindi, Chinese, Japanese, Korean, Cyrillic, etc.), provide simple romanization
+- DO NOT translate meaning, only convert script to simple English letters
+- Keep all punctuation and formatting
+- Preserve line-by-line structure exactly
+
+Input ($lineCount lines):
+$text
+
+Output MUST be a JSON array with EXACTLY $lineCount strings using ONLY simple ASCII characters."""
+
                 "Transcribed" -> """Transcribe/transliterate the following $lineCount lines phonetically into $targetLanguage script.
 
 CRITICAL REQUIREMENTS:
@@ -105,7 +125,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                 })
                 put(JSONObject().apply {
                     put("role", "user")
-                    put("content", userPrompt)
+                    put("content", if (extraInstructions.isBlank()) userPrompt else "$userPrompt\n\nExtra wishes from the listener (follow them, but keep the JSON array and line count rules):\n${extraInstructions.trim()}")
                 })
             }
 
@@ -127,8 +147,8 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     }
                 }
                 .addHeader("Content-Type", "application/json")
-                .addHeader("HTTP-Referer", "https://github.com/realidkroo/Reosha-Music")
-                .addHeader("X-Title", "reosha")
+                .addHeader("HTTP-Referer", "https://github.com/realidkroo/Mochy-Music")
+                .addHeader("X-Title", "mochy")
                 .post(jsonBody.toString().toRequestBody(JSON))
                 .build()
 
@@ -143,7 +163,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     } catch (e: Exception) {
                         "HTTP ${response.code}: ${response.message}"
                     }
-                    emit(StreamChunk.Error("Translation failed: $errorMsg"))
+                    emit(StreamChunk.Error(App.string(R.string.s3_translate_failed_reason, errorMsg)))
                     return@flow
                 }
 
@@ -167,7 +187,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                                     emit(StreamChunk.Complete(translatedLines))
                                 }.onFailure { error ->
                                     Timber.e(error, "Failed to parse translation")
-                                    emit(StreamChunk.Error(error.message ?: "Parsing failed"))
+                                    emit(StreamChunk.Error(error.message ?: App.string(R.string.s3_translate_parsing_failed)))
                                 }
                                 return@flow
                             }
@@ -198,13 +218,13 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     result.onSuccess { translatedLines ->
                         emit(StreamChunk.Complete(translatedLines))
                     }.onFailure { error ->
-                        emit(StreamChunk.Error(error.message ?: "Parsing failed"))
+                        emit(StreamChunk.Error(error.message ?: App.string(R.string.s3_translate_parsing_failed)))
                     }
                 }
             }
         } catch (e: Exception) {
             Timber.e(e, "Streaming error")
-            emit(StreamChunk.Error(e.message ?: "Unknown error"))
+            emit(StreamChunk.Error(e.message ?: App.string(R.string.s3_unknown_error)))
         }
     }.flowOn(Dispatchers.IO)
 
@@ -242,7 +262,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
         }
 
         if (translatedLines == null) {
-            return Result.failure(Exception("Failed to parse translation"))
+            return Result.failure(Exception(App.string(R.string.s3_translate_parse_failed)))
         }
 
         return when {

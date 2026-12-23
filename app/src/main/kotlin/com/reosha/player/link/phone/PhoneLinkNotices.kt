@@ -19,7 +19,7 @@ import com.reosha.player.MainActivity
 import com.reosha.player.R
 import com.reosha.player.ui.component.TopToaster
 
-// the phone's side of "your tv and phone are in step": a banner while reosha is open, a quiet notification otherwise
+// the phone's side of "your tv and phone are in step": a banner while mochy is open, a quiet notification otherwise
 internal object PhoneLinkNotices {
     private const val ChannelId = "tv_link_events"
     private const val NoticeId = 4_712
@@ -64,7 +64,7 @@ internal object PhoneLinkNotices {
         manager.notify(
             NoticeId,
             NotificationCompat.Builder(context, ChannelId)
-                .setSmallIcon(R.drawable.reosha_notification)
+                .setSmallIcon(R.drawable.mochy_notification)
                 .setContentTitle(title)
                 .setContentText(detail)
                 .setContentIntent(open)

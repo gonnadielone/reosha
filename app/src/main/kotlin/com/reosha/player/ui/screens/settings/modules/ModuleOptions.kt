@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,12 +50,14 @@ import com.reosha.player.modules.web.FieldRange
 import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.screens.audiolab.LabSlider
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
 
-private val RowShape = RoundedCornerShape(50)
+private val RowShape by squarable { RoundedCornerShape(50) }
 
 @Composable
 internal fun ModuleOptions(

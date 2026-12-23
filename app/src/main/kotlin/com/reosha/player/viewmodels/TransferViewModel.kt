@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.reosha.player.R
 import com.reosha.player.importer.transfer.TransferExportStatus
 import com.reosha.player.importer.transfer.TransferExporter
 import com.reosha.player.importer.transfer.TransferImporter
@@ -17,9 +18,7 @@ import com.reosha.player.importer.transfer.TransferManifest
 import com.reosha.player.importer.transfer.TransferRestore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,8 +53,6 @@ class TransferViewModel @Inject constructor(
     private val exporter: TransferExporter,
     private val importer: TransferImporter,
 ) : ViewModel() {
-    val filesDir: java.io.File get() = context.filesDir
-
     val export: StateFlow<TransferStep> = exporter.status
         .map { it.asStep() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, TransferStep.Idle)
@@ -69,7 +66,7 @@ class TransferViewModel @Inject constructor(
     val manifest: StateFlow<TransferManifest?> = _manifest.asStateFlow()
 
     /** the name the export suggests, so it's easy to spot in downloads later */
-    fun exportFileName(): String = "reosha-export-${LocalDate.now()}.zip"
+    fun exportFileName(): String = "mochy-export-${LocalDate.now()}.zip"
 
     fun exportTo(target: Uri) {
         exporter.startExport(target)
@@ -79,7 +76,7 @@ class TransferViewModel @Inject constructor(
     suspend fun check(source: Uri): Result<TransferManifest> =
         importer.peek(source).onSuccess { _manifest.value = it }
 
-    /** true when the zip has local songs and reosha can't see the phone's music yet, so it's worth asking first */
+    /** true when the zip has local songs and mochy can't see the phone's music yet, so it's worth asking first */
     fun wantsAudioPermission(manifest: TransferManifest): Boolean =
         manifest.localSongs > 0 && ContextCompat.checkSelfPermission(context, AudioPermission) != PackageManager.PERMISSION_GRANTED
 
@@ -97,7 +94,9 @@ class TransferViewModel @Inject constructor(
                 }
                 .onFailure {
                     Timber.e(it, "Import failed")
-                    _import.value = TransferStep.Failed(it.message ?: "Couldn't import that file. Try again.")
+                    _import.value = TransferStep.Failed(
+                        it.message ?: context.getString(R.string.s3_transfer_import_failed),
+                    )
                 }
         }
     }
@@ -107,20 +106,8 @@ class TransferViewModel @Inject constructor(
         if (_import.value !is TransferStep.Working) _import.value = TransferStep.Idle
     }
 
-    /** checks if a URI points to a CSV file (playlist export) rather than a backup ZIP */
-    suspend fun isCsv(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val type = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-        if ("csv" in type || "comma-separated" in type) return@withContext true
-        val name = runCatching {
-            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
-        }.getOrNull().orEmpty()
-        name.endsWith(".csv", ignoreCase = true)
-    }
-
     companion object {
-        /** the permission that lets reosha find local songs again, it changed name in android 13 */
+        /** the permission that lets mochy find local songs again, it changed name in android 13 */
         val AudioPermission: String =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     }

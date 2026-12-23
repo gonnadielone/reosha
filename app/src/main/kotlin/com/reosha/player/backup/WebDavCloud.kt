@@ -15,7 +15,7 @@ import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-/** backups in a reosha backups folder on any webdav server: nextcloud, owncloud, pcloud, koofr, yandex disk, a nas at home */
+/** backups in a mochy backups folder on any webdav server: nextcloud, owncloud, pcloud, koofr, yandex disk, a nas at home */
 internal class WebDavCloud(account: CloudAccount) : BackupCloud {
     private val folder: HttpUrl = folderOf(requireNotNull(addressOf(account.serverUrl)) { "saved webdav address doesn't parse" })
     private val login = Credentials.basic(account.username, account.password)
@@ -36,7 +36,7 @@ internal class WebDavCloud(account: CloudAccount) : BackupCloud {
         val reply = CloudHttp.text(request(folder).header("Depth", "1").method("PROPFIND", PropfindBody.toRequestBody(XmlType)).build())
         if (reply.code == 404) return emptyList()
         if (!reply.ok) throw CloudException(problemOf(reply.code))
-        return parseListing(reply.body).filter { BackupNames.isBackup(it.name) }
+        return parseListing(reply.body)
     }
 
     override suspend fun download(backup: CloudBackupFile, into: File, onProgress: (Float) -> Unit) {
@@ -96,7 +96,7 @@ internal class WebDavCloud(account: CloudAccount) : BackupCloud {
         runCatching { ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrDefault(0L)
 
     companion object {
-        private const val FolderName = "Reosha Backups"
+        private const val FolderName = "Mochy Backups"
         private val XmlType = "application/xml; charset=utf-8".toMediaType()
         private const val PropfindBody = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>"""

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -66,6 +65,7 @@ import com.reosha.player.ui.component.PopupSheetHandle
 import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.component.TopToaster
 import com.reosha.player.ui.player.menu.MenuRowSurface
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
 import kotlinx.coroutines.launch
 import com.reosha.player.ui.component.sheetHandleRoom
@@ -75,6 +75,7 @@ fun PopupSheetState.showAddDevice(link: DevicesLink) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle(
         buttonBar = { SheetButton(stringResource(R.string.tv_done), Modifier.fillMaxWidth()) { sheet?.dismiss() } },
+        tag = "add_device",
     ) {
         AddDeviceContent(link, this@showAddDevice)
     }

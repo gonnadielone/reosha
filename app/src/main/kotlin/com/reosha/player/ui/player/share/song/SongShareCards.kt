@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reosha.player.lyrics.LyricsEntry
 import com.reosha.player.lyrics.LyricsUtils
-import com.reosha.player.ui.player.share.ReoshaMark
+import com.reosha.player.ui.player.share.MochyMark
 import com.reosha.player.ui.player.share.ShareKaraokeLineSpec
 import com.reosha.player.ui.player.share.ShareKaraokeText
 import com.reosha.player.ui.player.share.rememberShareKaraokeState
@@ -98,7 +98,7 @@ internal fun MusicOnlyCard(session: SongShareSession, positionMs: () -> Long, mo
             ClipProgress(session, positionMs, ink)
         }
         Spacer(Modifier.height(12.dp))
-        ReoshaMark(ink, size = 12f)
+        MochyMark(ink, size = 12f)
     }
 }
 
@@ -123,7 +123,7 @@ internal fun LyricsCard(session: SongShareSession, positionMs: () -> Long, movin
         Spacer(Modifier.height(14.dp))
         CardLyrics(session, ink, sung = moving && session.lyricsSynced, positionMs)
         Spacer(Modifier.height(16.dp))
-        ReoshaMark(ink, size = 12f)
+        MochyMark(ink, size = 12f)
     }
 }
 
@@ -153,8 +153,7 @@ private fun ClipProgress(session: SongShareSession, positionMs: () -> Long, ink:
     )
 }
 
-// the card's lines, the same in a picture and a video: plain bold lines with their reading and translation under them;
-// a video animates every line with the regular lyrics view's karaoke engine (AGSL zoom/bloom, word rise & swell)
+// the card's lines, the same in a picture and a video, plain bold lines with their reading and translation under them, and a video animates every line with the regular lyrics view's karaoke engine for the zoom, bloom, word rise and swell
 @Composable
 private fun CardLyrics(session: SongShareSession, ink: Color, sung: Boolean, positionMs: () -> Long) {
     val pick = session.pick

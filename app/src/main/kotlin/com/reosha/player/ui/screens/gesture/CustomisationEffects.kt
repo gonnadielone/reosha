@@ -3,7 +3,7 @@
 package com.reosha.player.ui.screens.gesture
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,12 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +61,8 @@ import com.reosha.player.constants.PlayerStatusBarKey
 import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.screens.audiolab.LabColors
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import com.reosha.player.ui.utils.AnimationSpeeds
 import com.reosha.player.ui.utils.animationSpeedLabel
 import com.reosha.player.utils.rememberEnumPreference
@@ -80,7 +78,7 @@ private const val DefaultBlurStrength = 25f
 // the blur card leaves this much room for its preview, narrower than a style card's so the switches fit beside it
 private val BlurPreviewWidth = 104.dp
 
-private val PillShape = RoundedCornerShape(14.dp)
+private val PillShape by squarable { RoundedCornerShape(14.dp) }
 private val PillTextStyleCache = com.reosha.player.ui.theme.globalTextStyle(
     TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = (-0.02).em),
 )
@@ -246,7 +244,7 @@ internal fun LyricsStyleSection(modifier: Modifier = Modifier) {
 // romanisation, the romanisation as the line itself and translation, what every style draws under and over its words, plus the lyrics floating over other apps
 @Composable
 private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
-    val languages = com.reosha.player.ui.player.RomanizeLanguageKeys.map { rememberPreference(it, defaultValue = true) }
+    val languages = com.reosha.player.ui.player.RomanizeLanguageKeys.map { rememberPreference(it, defaultValue = com.reosha.player.constants.defaultRomanize(it)) }
     val romanize = languages.any { it.value }
     val (asMain, onAsMain) = rememberPreference(com.reosha.player.constants.LyricsRomanizeAsMainKey, defaultValue = false)
     val (translate, onTranslate) = rememberPreference(com.reosha.player.constants.TranslateLyricsKey, defaultValue = false)
@@ -254,20 +252,32 @@ private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
     com.reosha.player.ui.screens.audiolab.LabCard(padding = 20.dp, modifier = modifier) {
         com.reosha.player.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.customise_lyrics_romanisation),
-            subtitle = stringResource(R.string.customise_lyrics_romanisation_desc),
             checked = romanize,
-            onCheckedChange = { on -> languages.forEach { it.value = on } },
+            // on puts each language back to its default, so korean stays without romanisation for someone using the app in korean
+            onCheckedChange = { on ->
+                com.reosha.player.ui.player.RomanizeLanguageKeys.zip(languages).forEach { (key, state) ->
+                    state.value = on && com.reosha.player.constants.defaultRomanize(key)
+                }
+            },
         )
         com.reosha.player.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.settings_romanize_as_main),
-            subtitle = stringResource(R.string.settings_romanize_as_main_desc),
             checked = asMain,
             onCheckedChange = onAsMain,
             enabled = romanize,
         )
+        val (readingScript, onReadingScript) = rememberPreference(
+            com.reosha.player.constants.LyricsReadingScriptKey,
+            defaultValue = com.reosha.player.constants.defaultReadingScript(),
+        )
+        com.reosha.player.ui.screens.audiolab.LabToggleRow(
+            title = stringResource(R.string.settings_reading_in_hangul),
+            checked = readingScript == "hangul",
+            onCheckedChange = { onReadingScript(if (it) "hangul" else "latin") },
+            enabled = romanize,
+        )
         com.reosha.player.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.customise_lyrics_translation),
-            subtitle = stringResource(R.string.customise_lyrics_translation_desc),
             checked = translate,
             onCheckedChange = { on ->
                 onTranslate(on)
@@ -277,7 +287,6 @@ private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
         )
         com.reosha.player.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.settings_floating_lyrics),
-            subtitle = stringResource(R.string.settings_floating_lyrics_desc),
             checked = floating,
             onCheckedChange = onFloating,
         )
@@ -414,22 +423,26 @@ private fun PillSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boo
 // a small two-way picker with a white pill sliding to the chosen side
 @Composable
 private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, enabled: Boolean) {
-    BoxWithConstraints(
+    val count = options.size.coerceAtLeast(1)
+    val slide = animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        label = "miniSegment",
+    )
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(24.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MiniSegmentTrackShape)
             .background(LabColors.Card)
             .padding(2.dp),
     ) {
-        val segment = maxWidth / options.size
-        val offset by animateDpAsState(segment * selectedIndex, spring(dampingRatio = 0.82f, stiffness = 520f), label = "miniSegment")
         Box(
             Modifier
-                .offset(x = offset)
-                .width(segment)
+                .fillMaxWidth(1f / count)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp))
+                .graphicsLayer { translationX = slide.value * size.width }
+                .clip(MiniSegmentThumbShape)
                 .background(Color.White),
         )
         Row(Modifier.fillMaxWidth().fillMaxHeight()) {
@@ -452,3 +465,6 @@ private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (
         }
     }
 }
+
+private val MiniSegmentTrackShape = RoundedCornerShape(12.dp)
+private val MiniSegmentThumbShape = RoundedCornerShape(10.dp)

@@ -34,6 +34,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.reosha.player.LocalDatabase
 import com.reosha.player.LocalPlayerConnection
+import com.reosha.player.backend.ServiceLinkResolver
 import com.reosha.player.constants.ElementBlurKey
 import com.reosha.player.constants.LyricsHighBloomKey
 import com.reosha.player.constants.LyricsMotionStyle
@@ -131,6 +132,13 @@ private fun SongShareDialog(
             onDismiss()
         }
         LaunchedEffect(session) {
+            launch {
+                val resolved = ServiceLinkResolver.resolvePreferredSongLink(context, song)
+                if (resolved != null) {
+                    session.link = resolved
+                    session.linkProvider = ServiceLinkResolver.providerDisplayName(resolved)
+                }
+            }
             launch { loadShareArt(context, session) }
             launch { loadAnimatedCover(context, session) }
             launch { findMusicVideo(session) }
@@ -245,7 +253,7 @@ private fun SongPreviewAudio(session: SongShareSession) {
     }
 }
 
-// the share's song stops the moment you leave reosha, say for instagram, so it never loops on under the app you post from
+// the share's song stops the moment you leave mochy, say for instagram, so it never loops on under the app you post from
 @Composable
 private fun WatchesTheApp(session: SongShareSession) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle

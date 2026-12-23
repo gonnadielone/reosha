@@ -26,11 +26,11 @@ fun rememberAllowedSwitch(
     val context = LocalContext.current
     val (wanted, setWanted) = rememberPreference(key, defaultValue = false)
     var allowed by remember { mutableStateOf(isAllowed(context)) }
-    // the switch slides on straight away while android asks, instead of sitting off until reosha comes back
+    // the switch slides on straight away while android asks, instead of sitting off until mochy comes back
     var asking by remember { mutableStateOf(false) }
     val currentSetWanted by rememberUpdatedState(setWanted)
     val currentIsAllowed by rememberUpdatedState(isAllowed)
-    // the permission is given on android's own screen, so it's checked again whenever reosha comes back
+    // the permission is given on android's own screen, so it's checked again whenever mochy comes back
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->

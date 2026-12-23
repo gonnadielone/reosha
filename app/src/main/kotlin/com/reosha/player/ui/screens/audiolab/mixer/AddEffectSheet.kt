@@ -1,4 +1,4 @@
-// the sheet behind add effect: reosha's own effects by kind, liveprog scripts, then what each module brings
+// the sheet behind add effect: mochy's own effects by kind, liveprog scripts, then what each module brings
 
 package com.reosha.player.ui.screens.audiolab.mixer
 
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +29,7 @@ import com.reosha.player.ui.component.SheetLabel
 import com.reosha.player.ui.component.SheetOptionRow
 import com.reosha.player.ui.component.sheetHandleRoom
 import com.reosha.player.ui.screens.audiolab.LabColors
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.utils.stableSystemBars
 
 /** what the sheet can do besides adding a listed kind */

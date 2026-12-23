@@ -53,7 +53,7 @@ class TvPairing @Inject constructor(
     private fun accept(body: JSONObject, remoteHost: String, code: String): LinkResponse {
         val phoneId = body.optString("phoneId").ifBlank { return LinkResponse.status(400) }
         // a phone on the old protocol sends the key itself instead of a public half; it has to update first
-        val otherPublic = body.optString("pub").ifBlank { return LinkResponse.status(426, "update reosha on the phone") }
+        val otherPublic = body.optString("pub").ifBlank { return LinkResponse.status(426, "update mochy on the phone") }
         val keyPair = LinkAuth.newKeyPair()
         val key = LinkAuth.sharedKey(keyPair, otherPublic, code, listOf(phoneId, LinkIdentity.id(context))) ?: return LinkResponse.status(400)
         val phone = LinkedPhone(
@@ -70,8 +70,7 @@ class TvPairing @Inject constructor(
                 TvProfiles.update(context, goingTo.id) { it.copy(phone = phone) }
                 TvProfiles.byId(goingTo.id)
             }
-            // the same phone paired again lands in the profile it already had instead of a second copy of it
-            // and takes the name the phone has now, which may have changed since
+            // the same phone paired again lands in the profile it already had instead of a second copy of it and takes the name the phone has now which may have changed since
             PairTarget.NewProfile -> TvProfiles.byPhone(phone.id)?.also { existing ->
                 TvProfiles.update(context, existing.id) { it.copy(phone = phone, name = userName) }
             } ?: TvProfiles.create(context, userName, avatarPath = null, phone = phone)

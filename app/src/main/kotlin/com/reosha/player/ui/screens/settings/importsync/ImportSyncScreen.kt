@@ -5,7 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import com.reosha.player.ui.component.SettingsItem
 import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.screens.devices.rememberDevicesLink
 import com.reosha.player.ui.screens.devices.showDeviceIntegration
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.viewmodels.ImportSyncViewModel
 import java.time.LocalDate
 
@@ -39,6 +39,7 @@ fun ImportSyncScreen(
 ) {
     val progress by viewModel.importProgress.collectAsState()
     val exportMessage by viewModel.exportMessage.collectAsState()
+    val exporting by viewModel.exporting.collectAsState()
     val signedIn = rememberYouTubeSignedIn()
     val sheets = LocalZoomOutOverlayState.current
     val devices = rememberDevicesLink()
@@ -93,7 +94,13 @@ fun ImportSyncScreen(
                 style = SettingsGroupStyle.Grouped,
                 items = listOf(
                     SettingsItem(
-                        title = { Text(if (progress.isRunning) "See progress" else "See results") },
+                        title = {
+                            Text(
+                                stringResource(
+                                    if (progress.isRunning) R.string.import_sync_see_progress else R.string.import_sync_see_results
+                                )
+                            )
+                        },
                         icon = painterResource(R.drawable.playlist_play),
                         iconShape = CircleShape,
                         onClick = { navController.navigate(ImportProgressRoute) { launchSingleTop = true } },
@@ -109,8 +116,6 @@ fun ImportSyncScreen(
                 SettingsItem(
                     title = { Text(stringResource(R.string.import_sync_import_title)) },
                     highlightKey = "Import",
-                    descriptionText = stringResource(R.string.import_sync_import_desc),
-                    detail = stringResource(R.string.import_sync_import_detail),
                     icon = painterResource(R.drawable.playlist_add),
                     iconShape = CircleShape,
                     onClick = { navController.navigate(ImportProvidersRoute) },
@@ -118,8 +123,7 @@ fun ImportSyncScreen(
                 SettingsItem(
                     title = { Text(stringResource(R.string.import_sync_sync_title)) },
                     highlightKey = "Sync",
-                    descriptionText = if (signedIn) stringResource(R.string.import_sync_sync_desc_connected)
-                    else stringResource(R.string.import_sync_sync_desc_disconnected),
+                    descriptionText = if (signedIn) stringResource(R.string.import_sync_sync_desc_connected) else null,
                     icon = painterResource(R.drawable.sync),
                     iconShape = CircleShape,
                     onClick = { navController.navigate(YouTubeSyncRoute) },
@@ -127,7 +131,6 @@ fun ImportSyncScreen(
                 SettingsItem(
                     title = { Text(stringResource(R.string.devices_title)) },
                     highlightKey = "Device integration",
-                    descriptionText = stringResource(R.string.devices_row_detail),
                     icon = painterResource(R.drawable.smartphone),
                     iconShape = CircleShape,
                     onClick = { sheets.showDeviceIntegration(devices) },
@@ -135,8 +138,6 @@ fun ImportSyncScreen(
                 SettingsItem(
                     title = { Text(stringResource(R.string.import_sync_tunemymusic_title)) },
                     highlightKey = "TuneMyMusic CSV",
-                    descriptionText = stringResource(R.string.import_sync_tunemymusic_desc),
-                    detail = stringResource(R.string.import_sync_tunemymusic_detail),
                     icon = painterResource(R.drawable.web_link),
                     iconShape = CircleShape,
                     onClick = { navController.navigate(ImportTuneMyMusicRoute) },
@@ -152,26 +153,23 @@ fun ImportSyncScreen(
             items = listOf(
                 SettingsItem(
                     title = { Text(stringResource(R.string.import_sync_export_csv_title)) },
-                    highlightKey = "Export to Reosha CSV",
-                    descriptionText = stringResource(R.string.import_sync_export_csv_desc),
-                    detail = stringResource(R.string.import_sync_export_csv_detail),
+                    highlightKey = "Export to Mochy CSV",
                     icon = painterResource(R.drawable.backup),
                     iconShape = CircleShape,
-                    onClick = { exportLauncher.launch("reosha-library-${LocalDate.now()}.csv") },
+                    onClick = { exportLauncher.launch("mochy-library-${LocalDate.now()}.csv") },
                 ),
             ),
         )
     }
 
     exportMessage?.let { message ->
-        val working = message == "Exporting…"
         DefaultDialog(
-            onDismiss = { if (!working) viewModel.clearExportMessage() },
+            onDismiss = { if (!exporting) viewModel.clearExportMessage() },
             buttons = {
-                if (!working) TextButton(onClick = viewModel::clearExportMessage) { Text(stringResource(R.string.import_sync_btn_ok)) }
+                if (!exporting) TextButton(onClick = viewModel::clearExportMessage) { Text(stringResource(R.string.import_sync_btn_ok)) }
             },
         ) {
-            Text(if (working) stringResource(R.string.import_sync_exporting) else message, style = MaterialTheme.typography.bodyLarge)
+            Text(if (exporting) stringResource(R.string.import_sync_exporting) else message, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

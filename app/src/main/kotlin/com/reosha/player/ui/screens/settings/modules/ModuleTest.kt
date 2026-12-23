@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,12 +49,14 @@ import com.reosha.player.R
 import com.reosha.player.module.AccountState
 import com.reosha.player.module.DiagnosticStep
 import com.reosha.player.module.TrackQuery
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.youtubeIdOrNull
 import com.reosha.player.modules.ModuleEntry
 import com.reosha.player.playback.queues.YouTubeQueue
 import com.reosha.player.ui.theme.InterFontFamily
 import com.reosha.player.viewmodels.ModulesViewModel
-import com.music.innertube.models.WatchEndpoint
+import com.reosha.player.module.catalog.WatchEndpoint
 
 /** a song the test can run with: what the module is asked for, and what the row shows */
 private class TestSong(val id: String?, val track: TrackQuery, val cover: String?, val subtitle: String)
@@ -201,7 +201,7 @@ private fun ResultRow(song: TestSong, running: Boolean, enabled: Boolean, onTest
             ) {
                 Icon(painterResource(R.drawable.more_horiz), null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            com.reosha.player.ui.component.LookDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.module_run_test)) },
                     enabled = enabled,

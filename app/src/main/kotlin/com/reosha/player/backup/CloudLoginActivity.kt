@@ -9,7 +9,7 @@ import com.reosha.player.MainActivity
 import com.reosha.player.di.CloudBackupEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 
-/** where dropbox's and onedrive's login pages send the browser back to; it passes the answer on and brings reosha to the front again */
+/** where dropbox's and onedrive's login pages send the browser back to; it passes the answer on and brings mochy to the front again */
 class CloudLoginActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

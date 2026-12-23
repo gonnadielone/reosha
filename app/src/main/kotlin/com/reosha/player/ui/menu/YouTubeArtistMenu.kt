@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.music.innertube.models.ArtistItem
+import com.reosha.player.module.catalog.ArtistItem
 import com.reosha.player.LocalDatabase
 import com.reosha.player.LocalPlayerConnection
 import com.reosha.player.R
@@ -59,6 +59,12 @@ fun YouTubeArtistMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val libraryArtist by remember(database, artist.id) { database.artist(artist.id) }.collectAsState(initial = null)
     val isPinned by remember(database, artist.id) { database.speedDialDao.isPinned(artist.id) }.collectAsState(initial = false)
+    val profileShare = com.reosha.player.ui.screens.social.rememberProfileShare(
+        kind = "artist",
+        ref = artist.id.takeIf { it.startsWith("UC") },
+        title = artist.title,
+        cover = artist.thumbnail,
+    )
     val coroutineScope = rememberCoroutineScope()
 
     SheetHeader(
@@ -177,7 +183,9 @@ fun YouTubeArtistMenu(
 
         item {
             Material3MenuGroup(
-                items = listOf(
+                items = listOfNotNull(
+                    profileShare?.let { com.reosha.player.ui.screens.social.profileShareItem(it, onDismiss) },
+                    blockArtistMenuItem(com.reosha.player.models.MediaMetadata.Artist(id = artist.id, name = artist.title), artist.thumbnail, onDismiss),
                     Material3MenuItemData(
                         title = {
                             Text(text = if (libraryArtist?.artist?.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))

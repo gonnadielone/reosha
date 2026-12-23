@@ -40,8 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.SongItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.LocalPlayerConnection
 import com.reosha.player.R
 import com.reosha.player.playback.queues.YouTubeQueue

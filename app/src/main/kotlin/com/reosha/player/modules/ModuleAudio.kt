@@ -1,4 +1,4 @@
-// the mixer effects a module brings: liveprog scripts from its own files, and for a module signed with reosha's key a native library (modules/api/native/reosha_fx.h)
+// the mixer effects a module brings: liveprog scripts from its own files, and for a module signed with mochy's key a native library (modules/api/native/mochy_fx.h)
 
 package com.reosha.player.modules
 
@@ -18,11 +18,7 @@ internal interface AudioModule {
     val audio: ModuleAudio?
 }
 
-/**
- * the manifest's "audio": a list of processors (or an object holding one under "processors"), each
- * {"id", "name", "category", "description", "script": "path/in/zip.eel", "presets": [{"name", "values": {knob: value}}]}
- * or, for a module with its own code, {"id", "native": "libsomething.so"} listing every processor that library exports
- */
+// the manifest's audio, a list of processors or an object holding one under processors, each with an id, name, category, description, script path and presets, or for a module with its own code an id and a native library listing every processor it exports
 internal class ModuleAudio(
     private val moduleId: String,
     private val moduleName: String,
@@ -65,7 +61,7 @@ internal class ModuleAudio(
         return runCatching { file.readText() }.getOrNull()
     }
 
-    // only a module with its own code has a native folder, and that code is signed with reosha's key
+    // only a module with its own code has a native folder, and that code is signed with mochy's key
     private fun nativeKinds(library: String): List<FxKind> {
         val dir = nativeDir ?: return emptyList()
         if ('/' in library || '\\' in library || library.startsWith(".") || !library.endsWith(".so")) return emptyList()

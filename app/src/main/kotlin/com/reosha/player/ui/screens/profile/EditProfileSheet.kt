@@ -1,7 +1,4 @@
-// EditProfileSheet.kt
-//
-// "Edit profile": the username, picture and passcode the profile already has, ready to change. Built from the
-// onboarding's own pieces, so it reads like the profile step you filled in on day one.
+// edit profile, the username, picture and passcode the profile already has ready to change, built from the onboarding's own pieces so it reads like the profile step you filled in on day one
 
 package com.reosha.player.ui.screens.profile
 
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.reosha.player.R
-import com.reosha.player.profiles.ReoshaProfile
+import com.reosha.player.profiles.MochyProfile
 import com.reosha.player.profiles.ProfileActions
 import com.reosha.player.profiles.Profiles
 import com.reosha.player.ui.component.PopupSheetHandle
@@ -64,6 +60,7 @@ import com.reosha.player.ui.screens.setup.onboarding.PageBadge
 import kotlinx.coroutines.launch
 import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.sheetHandleRoom
+import com.reosha.player.ui.theme.CircleShape
 
 /** Opens the editor filled in with the name and picture the profile shows now; [profileId] is a closed profile's, null for the open one. */
 fun PopupSheetState.showEditProfileSheet(currentName: String, currentPhoto: Any?, profileId: String? = null) {
@@ -147,7 +144,7 @@ private fun EditProfileContent(currentName: String, currentPhoto: Any?, profileI
 
 // "Set passcode" under the picture, or change, remove and the backup question once there is one
 @Composable
-private fun PasscodeButtons(profile: ReoshaProfile, popup: PopupSheetState) {
+private fun PasscodeButtons(profile: MochyProfile, popup: PopupSheetState) {
     Text(stringResource(R.string.profiles_passcode), color = Onb.Muted, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

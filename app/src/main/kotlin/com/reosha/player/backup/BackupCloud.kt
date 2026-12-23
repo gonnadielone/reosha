@@ -9,6 +9,7 @@ enum class CloudKind(val label: String) {
     Dropbox("Dropbox"),
     OneDrive("OneDrive"),
     WebDav("WebDAV"),
+    GoogleDrive("Google Drive"),
 }
 
 /** one backup zip sitting in the cloud */
@@ -23,9 +24,11 @@ data class CloudBackupFile(
     val device: String get() = BackupNames.deviceOf(name)
 }
 
-/** what every cloud does with backups, always inside reosha's own folder there */
+/** what every cloud does with backups, always inside mochy's own folder there */
 interface BackupCloud {
     suspend fun upload(file: File, name: String, onProgress: (Float) -> Unit)
+
+    // every file in mochy's folder, backups and a paired computer's uploads alike
     suspend fun list(): List<CloudBackupFile>
     suspend fun download(backup: CloudBackupFile, into: File, onProgress: (Float) -> Unit)
     suspend fun delete(backup: CloudBackupFile)
@@ -36,9 +39,9 @@ enum class CloudProblem { Offline, SignedOut, WrongLogin, BadAddress, NotFound, 
 
 class CloudException(val problem: CloudProblem, cause: Throwable? = null) : Exception(problem.name, cause)
 
-/** how backups are named: reosha-backup-<phone>-<date>-<time>.zip, so each phone keeps and trims only its own */
+/** how backups are named: mochy-backup-<phone>-<date>-<time>.zip, so each phone keeps and trims only its own */
 object BackupNames {
-    private const val Prefix = "reosha-backup-"
+    private const val Prefix = "mochy-backup-"
     private const val Suffix = ".zip"
     private val Stamp = Regex("-\\d{8}-\\d{6}$")
 
@@ -48,11 +51,20 @@ object BackupNames {
 
     fun newName(device: String, stamp: String): String = "$Prefix$device-$stamp$Suffix"
 
-    /** true for any reosha backup, whichever phone made it */
+    /** true for any mochy backup, whichever phone made it */
     fun isBackup(name: String): Boolean = name.startsWith(Prefix) && name.endsWith(Suffix) && Stamp.containsMatchIn(name.removeSuffix(Suffix))
 
     /** true for a backup this phone made, the only ones it ever deletes */
     fun isFrom(name: String, device: String): Boolean = isBackup(name) && deviceOf(name) == device
 
     fun deviceOf(name: String): String = name.removePrefix(Prefix).removeSuffix(Suffix).replace(Stamp, "")
+}
+
+/** what a paired computer puts in the same folder: mochy-computer-<its link id>-<date>-<time>.json, its likes, plays and playlists */
+object ComputerDropNames {
+    private const val Prefix = "mochy-computer-"
+    private const val Suffix = ".json"
+
+    // the stamp at the end sorts by time, so the newest of one computer's is the last by name
+    fun isFrom(name: String, computerId: String): Boolean = name.startsWith("$Prefix$computerId-") && name.endsWith(Suffix)
 }

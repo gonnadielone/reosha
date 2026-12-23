@@ -2,11 +2,13 @@
 
 package com.reosha.player.importer.account
 
+import com.reosha.player.App
+import com.reosha.player.R
 import com.reosha.player.importer.ImportedTrack
 import com.reosha.player.importer.toImportedTrack
-import com.music.innertube.YouTube
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.utils.completed
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.backend.completed
 
 private const val LIKED_ID = "LM"
 
@@ -17,10 +19,12 @@ class YouTubeMusicLibrary(
 ) : AccountLibrary {
 
     override suspend fun playlists(): List<RemotePlaylist> {
-        val page = YouTube.library("FEmusic_liked_playlists").completed().getOrElse {
-            throw AccountImportException("Couldn't read your YouTube Music playlists. Check that you're signed in.")
+        val page = CatalogBackend.library("FEmusic_liked_playlists").completed().getOrElse {
+            throw AccountImportException(App.string(R.string.s3_account_ytm_playlists_failed))
         }
-        val result = mutableListOf(RemotePlaylist(LIKED_ID, "Liked music", null, isLiked = true))
+        val result = mutableListOf(
+            RemotePlaylist(LIKED_ID, App.string(R.string.s3_account_liked_music), null, isLiked = true),
+        )
         page.items.filterIsInstance<PlaylistItem>()
             // LM is listed above; SE is the "Episodes for later" podcast list
             .filterNot { it.id == LIKED_ID || it.id == "SE" }
@@ -37,8 +41,8 @@ class YouTubeMusicLibrary(
     }
 
     override suspend fun tracks(playlist: RemotePlaylist): List<ImportedTrack> {
-        val page = YouTube.playlist(playlist.id).completed().getOrElse {
-            throw AccountImportException("Couldn't open \"${playlist.name}\" on YouTube Music.")
+        val page = CatalogBackend.playlist(playlist.id).completed().getOrElse {
+            throw AccountImportException(App.string(R.string.s3_account_ytm_playlist_open_failed, playlist.name))
         }
         return page.songs.map { it.toImportedTrack() }
     }

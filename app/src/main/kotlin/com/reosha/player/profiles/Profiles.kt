@@ -19,7 +19,7 @@ data class SaltedHash(val salt: String, val hash: String, val rounds: Int)
 
 // one person on this phone, everything the picker and the profile sheet show without opening their data
 @Immutable
-data class ReoshaProfile(
+data class MochyProfile(
     val id: String,
     val name: String,
     // a copy of their picture in the shared folder, readable while their own files are put away
@@ -49,8 +49,8 @@ object Profiles {
     private const val PickedName = "picked"
     private const val MustPickName = "must_pick"
 
-    private val _profiles = MutableStateFlow<List<ReoshaProfile>>(emptyList())
-    val profiles: StateFlow<List<ReoshaProfile>> = _profiles.asStateFlow()
+    private val _profiles = MutableStateFlow<List<MochyProfile>>(emptyList())
+    val profiles: StateFlow<List<MochyProfile>> = _profiles.asStateFlow()
 
     private val _activeId = MutableStateFlow("")
     val activeId: StateFlow<String> = _activeId.asStateFlow()
@@ -99,12 +99,12 @@ object Profiles {
         }
     }
 
-    fun active(): ReoshaProfile? = _profiles.value.firstOrNull { it.id == _activeId.value }
+    fun active(): MochyProfile? = _profiles.value.firstOrNull { it.id == _activeId.value }
 
-    fun byId(id: String): ReoshaProfile? = _profiles.value.firstOrNull { it.id == id }
+    fun byId(id: String): MochyProfile? = _profiles.value.firstOrNull { it.id == id }
 
     /** a fresh entry, not saved yet */
-    fun newProfile(name: String, avatarPath: String?, primary: Boolean = false): ReoshaProfile = ReoshaProfile(
+    fun newProfile(name: String, avatarPath: String?, primary: Boolean = false): MochyProfile = MochyProfile(
         id = UUID.randomUUID().toString().replace("-", "").take(12),
         name = name.trim(),
         avatarPath = avatarPath,
@@ -113,11 +113,11 @@ object Profiles {
         primary = primary,
     )
 
-    fun add(context: Context, profile: ReoshaProfile) = synchronized(this) {
+    fun add(context: Context, profile: MochyProfile) = synchronized(this) {
         write(context, _profiles.value + profile, _activeId.value)
     }
 
-    fun update(context: Context, id: String, change: (ReoshaProfile) -> ReoshaProfile) = synchronized(this) {
+    fun update(context: Context, id: String, change: (MochyProfile) -> MochyProfile) = synchronized(this) {
         write(context, _profiles.value.map { if (it.id == id) change(it) else it }, _activeId.value)
     }
 
@@ -153,7 +153,7 @@ object Profiles {
         File(root(context), MustPickName).delete()
     }
 
-    private fun write(context: Context, list: List<ReoshaProfile>, active: String) {
+    private fun write(context: Context, list: List<MochyProfile>, active: String) {
         val json = JSONObject()
             .put("version", 1)
             .put("active", active)
@@ -163,11 +163,11 @@ object Profiles {
         _activeId.value = active
     }
 
-    private fun parse(array: JSONArray?): List<ReoshaProfile> {
+    private fun parse(array: JSONArray?): List<MochyProfile> {
         array ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             val json = array.optJSONObject(index) ?: return@mapNotNull null
-            ReoshaProfile(
+            MochyProfile(
                 id = json.optString("id").ifBlank { return@mapNotNull null },
                 name = json.optString("name"),
                 avatarPath = json.optString("avatar").ifBlank { null },
@@ -185,7 +185,7 @@ object Profiles {
         }
     }
 
-    private fun toJson(profile: ReoshaProfile): JSONObject = JSONObject()
+    private fun toJson(profile: MochyProfile): JSONObject = JSONObject()
         .put("id", profile.id)
         .put("name", profile.name)
         .put("avatar", profile.avatarPath.orEmpty())

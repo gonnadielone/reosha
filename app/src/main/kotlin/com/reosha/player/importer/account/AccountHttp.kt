@@ -2,6 +2,8 @@
 
 package com.reosha.player.importer.account
 
+import com.reosha.player.App
+import com.reosha.player.R
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -24,9 +26,10 @@ internal object AccountHttp {
     private val client by lazy {
         HttpClient(OkHttp) {
             engine {
-                config {
-                    followSslRedirects(false)
-                }
+                // derived from the shared client so account imports share dispatcher and connection pools
+                preconfigured = com.reosha.player.utils.AppProxy.sharedClient.newBuilder()
+                    .followSslRedirects(false)
+                    .build()
             }
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
@@ -45,7 +48,7 @@ internal object AccountHttp {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw AccountImportException("Couldn't reach $service. Check your connection.")
+        throw AccountImportException(App.string(R.string.s3_account_cant_reach, service))
     }
 
     suspend fun post(url: String, headers: Map<String, String>, body: String, service: String): Response = try {
@@ -57,15 +60,12 @@ internal object AccountHttp {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw AccountImportException("Couldn't reach $service. Check your connection.")
+        throw AccountImportException(App.string(R.string.s3_account_cant_reach, service))
     }
 
     fun parse(body: String): JsonObject? = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
 
-    /**
-     * A library read: waits out rate limits, and turns failures into messages a user can act on.
-     * Returns null for a 404 when [notFoundAsNull], which some services use for an empty list.
-     */
+    // a library read that waits out rate limits and turns failures into messages a user can act on, returns null for a 404 when not found as null is set wich some services use for an empty list
     suspend fun getJson(
         url: String,
         headers: Map<String, String>,
@@ -76,20 +76,20 @@ internal object AccountHttp {
             val response = get(url, headers, service)
             when {
                 response.status in 200..299 ->
-                    return parse(response.body) ?: throw AccountImportException("$service sent something we couldn't read.")
+                    return parse(response.body) ?: throw AccountImportException(App.string(R.string.s3_account_unreadable, service))
                 response.status == 429 || response.status == 502 || response.status == 503 -> {
                     val waitSeconds = (response.retryAfterSeconds ?: (2L shl attempt)).coerceIn(1, 30)
                     delay(waitSeconds * 1000)
                 }
                 response.status == 401 ->
-                    throw AccountImportException("$service signed you out. Sign in again.", signedOut = true)
+                    throw AccountImportException(App.string(R.string.s3_account_signed_out, service), signedOut = true)
                 response.status == 404 && notFoundAsNull -> return null
                 response.status == 403 ->
-                    throw AccountImportException("$service won't share this one (403).")
-                else -> throw AccountImportException("$service answered with an error (${response.status}).")
+                    throw AccountImportException(App.string(R.string.s3_account_forbidden, service))
+                else -> throw AccountImportException(App.string(R.string.s3_account_error, service, response.status))
             }
         }
-        throw AccountImportException("$service is busy right now. Try again in a minute.")
+        throw AccountImportException(App.string(R.string.s3_account_busy, service))
     }
 
     private const val MAX_ATTEMPTS = 5

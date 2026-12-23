@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,6 +44,7 @@ import com.reosha.player.ui.screens.search.searchRoute
 import com.reosha.player.ui.screens.settings.devspace.openDevUrl
 import com.reosha.player.ui.screens.settings.modules.ModulePageSheetContent
 import com.reosha.player.ui.screens.settings.modules.modulePageRoute
+import com.reosha.player.ui.theme.RoundedCornerShape
 import java.net.URLEncoder
 
 @Composable
@@ -119,7 +119,7 @@ internal fun openModuleTarget(
     }
 }
 
-// the same look as the menu's own rows, with the module's picture in place of reosha's icon when it brings one
+// the same look as the menu's own rows, with the module's picture in place of mochy's icon when it brings one
 @Composable
 private fun ModuleMenuRow(title: String, picture: Any?, enabled: Boolean, onClick: () -> Unit) {
     val alpha = if (enabled) 1f else 0.35f

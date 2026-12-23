@@ -2,6 +2,8 @@
 
 package com.reosha.player.mixit
 
+import android.content.Context
+import com.reosha.player.R
 import com.reosha.player.crossmix.CrossmixPlan
 import com.reosha.player.crossmix.CrossmixPlanner
 import com.reosha.player.crossmix.CrossmixRole
@@ -28,13 +30,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**
- * Pure, zero-allocation DSP evaluator for user-crafted Mix It transitions.
- *
- * Called per 32-sample block on the audio thread inside [com.reosha.player.playback.audio.CrossmixTransitionAudioProcessor].
- * Guarantees every song is untouched before beat 0, silent before entry (Incoming), cleanly quiet
- * after length + tailBeats (Outgoing), and back to untouched dry signal once settled (Incoming).
- */
+// pure zero allocation dsp evaluator for user crafted mix it transitions, called per 32 sample block on the audio thread, every song is untouched before beat 0, silent before its entry, quiet after its length and tail beats, and back to dry once settled
 object MixItScriptEvaluator {
     private const val OpenHz = FxParams.OpenHz
 
@@ -354,18 +350,11 @@ data class TempoMatchSummary(
     val syncedBpm: Float? = null,
 )
 
-/**
- * Turns a user-crafted [PlaylistTransition] into an executable beat-locked [CrossmixPlan], and
- * provides smart beat snapping, beat alignment, and default drafts for the editor.
- */
+// turns a user crafted transition into an executable beat locked crossmix plan and provides smart beat snapping, beat alignment and default drafts for the editor
 object MixItPlanner {
     private const val DefaultBeatMs = 500.0 // 120 BPM fallback when track has no steady beat
 
-    /**
-     * Builds an executable [CrossmixPlan] starting at the exact positions the user dragged on
-     * Song 1 ([transition.outStartMs]) and Song 2 ([transition.inStartMs]) — works at start,
-     * middle, or end of either song.
-     */
+    // builds an executable plan starting at the exact positions the user dragged on song 1 and song 2, working at the start, middle or end of either song
     fun buildPlan(
         transition: PlaylistTransition,
         outDurationMs: Long,
@@ -403,8 +392,7 @@ object MixItPlanner {
             customSpeedRatio = transition.customSpeedRatio,
         )
 
-        // True beat-phase locking: when beat-matched, shift Song 2 by at most ±0.5 beat so Song 2's
-        // kicks hit on the EXACT same millisecond as Song 1's kicks at this transition region!
+        // true beat phase locking, when beat matched song 2 shifts by at most half a beat so its kicks hit on the exact same millisecond as song 1's
         val phaseAlignedInStart = if (speeds.beatMatched && outGrid != null && inGrid != null && transition.customSpeedRatio == 0f) {
             val outPhase = positiveMod((outStartMs - outGrid.firstBeatMs) / outGrid.periodMs, 1.0)
             val inPeriod = speeds.inMediaPerBeat
@@ -553,10 +541,7 @@ object MixItPlanner {
         }
     }
 
-    /**
-     * Generates a smart starting draft when the user opens an unconfigured pair in the Transition
-     * Editor, seeded from Crossmix's musical analysis so it already sounds good out of the box.
-     */
+    // generates a smart starting draft when the user opens an unconfigured pair in the transition editor, seeded from crossmix's musical analysis so it already sounds good
     fun defaultDraft(
         playlistId: String,
         fromSongId: String,
@@ -640,10 +625,7 @@ object MixItPlanner {
         return (grid?.snap(ms) ?: ms).coerceAtLeast(0L)
     }
 
-    /**
-     * Aligns both tracks right where the user is currently hovering so Song 1's transition start
-     * and Song 2's entry point both land cleanly on downbeats/beats!
-     */
+    // aligns both tracks right where the user is hovering so song 1's transition start and sogn 2's entry point both land cleanly on beats
     fun autoAlignAtRegion(
         outStartMs: Long,
         inStartMs: Long,
@@ -700,14 +682,14 @@ object MixItPlanner {
             else -> null
         }
         val title = when (direction) {
-            TempoSyncDirection.NATURAL_LOCK -> "${outBpm?.roundToInt() ?: 120} BPM · Synced"
-            TempoSyncDirection.SONG2_TO_SONG1 -> if (hasCustomSpeed) "${(customSpeedRatio * 100).roundToInt()}% Speed" else "Match → Song 1"
-            TempoSyncDirection.SONG1_TO_SONG2 -> "Match → Song 2"
-            TempoSyncDirection.GAP -> "Free Sync"
-            TempoSyncDirection.NONE -> if (mode == MixItBeatMatchMode.OFF) "Sync Off" else "Beat-Match"
+            TempoSyncDirection.NATURAL_LOCK -> "${outBpm?.roundToInt() ?: 120} BPM"
+            TempoSyncDirection.SONG2_TO_SONG1 -> if (hasCustomSpeed) "${(customSpeedRatio * 100).roundToInt()}%" else "${inBpm?.roundToInt() ?: "?"} → ${outBpm?.roundToInt() ?: "?"} BPM"
+            TempoSyncDirection.SONG1_TO_SONG2 -> "${outBpm?.roundToInt() ?: "?"} → ${inBpm?.roundToInt() ?: "?"} BPM"
+            TempoSyncDirection.GAP -> "${outBpm?.roundToInt() ?: "?"} / ${inBpm?.roundToInt() ?: "?"} BPM"
+            TempoSyncDirection.NONE -> ""
         }
         val detail = when (direction) {
-            TempoSyncDirection.NATURAL_LOCK -> "${outBpm?.roundToInt()} BPM"
+            TempoSyncDirection.NATURAL_LOCK -> "${outBpm?.roundToInt() ?: 120} BPM"
             TempoSyncDirection.SONG2_TO_SONG1 -> "${inBpm?.roundToInt() ?: "?"} → ${outBpm?.roundToInt() ?: "?"} BPM"
             TempoSyncDirection.SONG1_TO_SONG2 -> "${outBpm?.roundToInt() ?: "?"} → ${inBpm?.roundToInt() ?: "?"} BPM"
             TempoSyncDirection.GAP -> "${outBpm?.roundToInt() ?: "?"} / ${inBpm?.roundToInt() ?: "?"} BPM"
@@ -726,21 +708,72 @@ object MixItPlanner {
         )
     }
 
+    /** Localized tempo sync label shown on the editor pill. */
+    fun tempoMatchLabel(
+        context: Context,
+        summary: TempoMatchSummary,
+        mode: MixItBeatMatchMode,
+        customSpeedRatio: Float,
+    ): String {
+        val hasCustomSpeed = customSpeedRatio in 0.75f..1.30f && abs(customSpeedRatio - 1f) > 0.002f
+        val detail = when (summary.direction) {
+            TempoSyncDirection.NATURAL_LOCK ->
+                context.getString(R.string.aa_bpm, (summary.outBpm?.roundToInt() ?: 120).toString())
+            TempoSyncDirection.SONG2_TO_SONG1 ->
+                "${summary.inBpm?.roundToInt() ?: "?"} → ${summary.outBpm?.roundToInt() ?: "?"} BPM"
+            TempoSyncDirection.SONG1_TO_SONG2 ->
+                "${summary.outBpm?.roundToInt() ?: "?"} → ${summary.inBpm?.roundToInt() ?: "?"} BPM"
+            TempoSyncDirection.GAP ->
+                "${summary.outBpm?.roundToInt() ?: "?"} / ${summary.inBpm?.roundToInt() ?: "?"} BPM"
+            TempoSyncDirection.NONE -> ""
+        }
+        if (detail.isNotBlank()) return detail
+        return when (summary.direction) {
+            TempoSyncDirection.NATURAL_LOCK ->
+                context.getString(R.string.mixit_tempo_synced, summary.outBpm?.roundToInt() ?: 120)
+            TempoSyncDirection.SONG2_TO_SONG1 ->
+                if (hasCustomSpeed) {
+                    context.getString(R.string.mixit_tempo_speed_percent, (customSpeedRatio * 100).roundToInt())
+                } else {
+                    context.getString(R.string.mixit_tempo_match_song1)
+                }
+            TempoSyncDirection.SONG1_TO_SONG2 -> context.getString(R.string.mixit_tempo_match_song2)
+            TempoSyncDirection.GAP -> context.getString(R.string.mixit_tempo_free_sync)
+            TempoSyncDirection.NONE ->
+                if (mode == MixItBeatMatchMode.OFF) context.getString(R.string.mixit_tempo_sync_off)
+                else context.getString(R.string.mixit_beatmatch_title)
+        }
+    }
+
     /** Crisp connector label shown between two tracks on the playlist screen. */
-    fun displayLabel(transition: PlaylistTransition): String {
+    fun displayLabel(context: Context, transition: PlaylistTransition): String {
         val sec = (transition.durationMs / 1000f)
         val secText = if (abs(sec - sec.roundToInt()) < 0.15f) "${sec.roundToInt()}s" else "%.1fs".format(sec)
-        val name = transition.presetName?.takeIf { it.isNotBlank() } ?: run {
-            val outFx = MixItEffect.fromName(transition.outEffect)
-            val inFx = MixItEffect.fromName(transition.inEffect)
-            when {
-                outFx != MixItEffect.CROSSFADE && outFx != MixItEffect.NONE -> outFx.label
-                inFx != MixItEffect.CROSSFADE && inFx != MixItEffect.NONE -> inFx.label
-                transition.bassSwap -> "Bass Swap"
-                else -> "Custom Fade"
-            }
-        }
+        val name = transitionName(
+            context, transition.presetName, MixItEffect.fromName(transition.outEffect),
+            MixItEffect.fromName(transition.inEffect), transition.bassSwap,
+        )
         return "$name · $secText"
+    }
+
+    internal fun transitionName(
+        context: Context,
+        presetName: String?,
+        outFx: MixItEffect,
+        inFx: MixItEffect,
+        bassSwap: Boolean,
+    ): String {
+        if (!presetName.isNullOrBlank()) {
+            return MixItPreset.fromStoredName(presetName)?.let { context.getString(it.titleRes) } ?: presetName
+        }
+        return context.getString(
+            when {
+                outFx != MixItEffect.CROSSFADE && outFx != MixItEffect.NONE -> outFx.labelRes
+                inFx != MixItEffect.CROSSFADE && inFx != MixItEffect.NONE -> inFx.labelRes
+                bassSwap -> R.string.mixit_bass_swap
+                else -> R.string.mixit_custom_fade
+            },
+        )
     }
 
     private fun mapStyleToOutEffect(style: CrossmixStyle): MixItEffect = when (style) {

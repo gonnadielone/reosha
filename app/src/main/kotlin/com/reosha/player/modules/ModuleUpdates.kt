@@ -4,13 +4,14 @@ package com.reosha.player.modules
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.reosha.player.modules.security.ModuleNetworkAccess
 import com.reosha.player.modules.security.ModuleUrlGuard
 import com.reosha.player.modules.web.WebModuleManifest
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import java.security.MessageDigest
 
-/** where reosha can look for a newer copy of a module */
+/** where mochy can look for a newer copy of a module */
 sealed interface ModuleSource {
     /** a github project's release zip, with the tag and file stamp it was added at */
     data class GitHub(val owner: String, val repo: String, val tag: String, val stamp: String) : ModuleSource
@@ -36,7 +37,12 @@ sealed interface ModuleSource {
 /** a newer copy waiting: its tag or version, null when the author changed it without saying which */
 data class ModuleUpdate(val version: String?)
 
-internal class ModuleUpdates(private val prefs: SharedPreferences, private val client: OkHttpClient) {
+internal class ModuleUpdates(
+    private val prefs: SharedPreferences,
+    private val client: OkHttpClient,
+    // the client allowed as far as a module reaches: the lan, tailscale or a server on this phone
+    private val clientFor: (ModuleUrlGuard.Reach) -> OkHttpClient,
+) {
 
     fun source(id: String): ModuleSource? {
         val o = prefs.getString(SourceKey + id, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
@@ -80,7 +86,7 @@ internal class ModuleUpdates(private val prefs: SharedPreferences, private val c
         prefs.edit { putLong(CheckedKey + id, now) }
         val found = when (source) {
             is ModuleSource.GitHub -> newerRelease(source, preferDebug) ?: return
-            is ModuleSource.Link -> newerManifest(source, installedVersion) ?: return
+            is ModuleSource.Link -> newerManifest(id, source, installedVersion) ?: return
         }
         prefs.edit {
             val update = found.getOrNull()
@@ -96,8 +102,11 @@ internal class ModuleUpdates(private val prefs: SharedPreferences, private val c
         return Result.success(if (changed) ModuleUpdate(release.tag) else null)
     }
 
-    private fun newerManifest(source: ModuleSource.Link, installedVersion: String): Result<ModuleUpdate?>? {
-        val text = runCatching { ModuleUrlGuard.fetchCappedText(client, "${source.base}/manifest.json", 256 * 1024) }.getOrNull() ?: return null
+    private fun newerManifest(id: String, source: ModuleSource.Link, installedVersion: String): Result<ModuleUpdate?>? {
+        // a module living on the home network, tailscale or this phone is checked through the client allowed to reach it
+        val reach = ModuleNetworkAccess.reachOf(id)
+        val through = clientFor(reach)
+        val text = runCatching { ModuleUrlGuard.fetchCappedText(through, "${source.base}/manifest.json", 256 * 1024, reach, id) }.getOrNull() ?: return null
         if (fingerprint(text) == source.fingerprint) return Result.success(null)
         val manifest = WebModuleManifest.parse(text) ?: return null
         return Result.success(ModuleUpdate(manifest.version.takeIf { it.isNotBlank() && it != installedVersion }))

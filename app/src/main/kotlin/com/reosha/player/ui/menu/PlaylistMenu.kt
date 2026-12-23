@@ -29,7 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import com.reosha.player.ui.screens.playlist.rememberSongsDownloadState
+import com.reosha.player.ui.screens.playlist.toggleSongsDownload
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,11 +42,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
-import com.music.innertube.YouTube
+import com.reosha.player.backend.CatalogBackend
 import com.reosha.player.LocalDatabase
 import com.reosha.player.LocalDownloadUtil
 import com.reosha.player.LocalPlayerConnection
@@ -55,7 +53,6 @@ import com.reosha.player.db.entities.SpeedDialItem
 import com.reosha.player.db.entities.PlaylistSong
 import com.reosha.player.db.entities.Song
 import com.reosha.player.extensions.toMediaItem
-import com.reosha.player.playback.ExoDownloadService
 import com.reosha.player.playlistcover.PlaylistCoverStore
 import com.reosha.player.playback.queues.ListQueue
 import com.reosha.player.playback.queues.YouTubeQueue
@@ -89,6 +86,7 @@ fun PlaylistMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val syncUtils = com.reosha.player.LocalSyncUtils.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val dbPlaylist by remember(database, playlist.id) { database.playlist(playlist.id) }.collectAsState(initial = playlist)
     var songs by remember {
@@ -107,33 +105,29 @@ fun PlaylistMenu(
         }
     }
 
-    var downloadState by remember {
-        mutableIntStateOf(Download.STATE_STOPPED)
-    }
+    val remoteIds = remember(songs) { songs.filterNot { it.song.isLocal || it.song.localUri != null }.map { it.id } }
+    val downloadState = rememberSongsDownloadState(remoteIds)
 
     val editable: Boolean = playlist.playlist.isEditable == true
 
     val isPinned by remember(database, playlist.id) { database.speedDialDao.isPinned(playlist.id) }.collectAsState(initial = false)
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
-
-    LaunchedEffect(songs) {
-        if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
-        }
-    }
+    val currentPlaylist = dbPlaylist ?: playlist
+    val imported by remember(database, currentPlaylist.id) { database.importedPlaylist(currentPlaylist.id) }.collectAsState(initial = null)
+    val (sharedPlaylists, canCreateMochyLink) = rememberPlaylistLinkDeps()
+    val mochyUrl = currentPlaylist.playlist.remoteId?.let { com.reosha.player.social.SharedPlaylists.webUrl(it) }
+    val ytUrl = remember(currentPlaylist.playlist.browseId, imported) { youtubePlaylistUrl(currentPlaylist.playlist.browseId, imported) }
+    val externalUrl = remember(imported) { externalPlaylistUrl(imported) }
+    val effectiveShareLink = mochyUrl ?: ytUrl ?: externalUrl ?: currentPlaylist.playlist.shareLink
+    val profileShare = if (autoPlaylist != true && downloadPlaylist != true) {
+        com.reosha.player.ui.screens.social.rememberLocalPlaylistProfileShare(
+            playlistId = currentPlaylist.id,
+            browseId = currentPlaylist.playlist.browseId,
+            remoteId = currentPlaylist.playlist.remoteId,
+            title = currentPlaylist.playlist.name,
+            cover = currentPlaylist.playlist.thumbnailUrl ?: currentPlaylist.thumbnails.firstOrNull(),
+        )
+    } else null
 
     val menuState = LocalMenuState.current
 
@@ -142,6 +136,10 @@ fun PlaylistMenu(
     }
 
     if (showRemoveDownloadDialog) {
+        // Finishing during a cancellation prompt must never turn it into deletion.
+        val removalState = remember {
+            if (downloadState == Download.STATE_COMPLETED) Download.STATE_COMPLETED else Download.STATE_DOWNLOADING
+        }
         DefaultDialog(
             onDismiss = { showRemoveDownloadDialog = false },
             content = {
@@ -166,14 +164,7 @@ fun PlaylistMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songs.forEach { song ->
-                            DownloadService.sendRemoveDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                song.id,
-                                false,
-                            )
-                        }
+                        toggleSongsDownload(downloadUtil, songs, removalState)
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -210,20 +201,10 @@ fun PlaylistMenu(
                         showDeletePlaylistDialog = false
                         onDismiss()
                         database.transaction {
-
-                            if (playlist.playlist.bookmarkedAt != null) {
-
-                                update(playlist.playlist.toggleLike())
-                            }
-
                             delete(playlist.playlist)
                         }
-
-                        coroutineScope.launch(Dispatchers.IO) {
-                            playlist.playlist.browseId?.let { YouTube.deletePlaylist(it) }
-                            // Its generated or picked cover is no use to anyone now.
-                            PlaylistCoverStore.deleteStale(context.applicationContext, playlist.id, null)
-                        }
+                        // runs on SyncUtils' application scope + durable offline queue so closing the menu never cancels deletion on YouTube
+                        syncUtils.deleteSyncedPlaylist(playlist.playlist, deleteLocally = false)
                     }
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -337,7 +318,7 @@ fun PlaylistMenu(
                                     },
                                     onClick = {
                                         coroutineScope.launch(Dispatchers.IO) {
-                                            YouTube.playlist(browseId).getOrNull()?.playlist?.let { playlistItem ->
+                                            CatalogBackend.playlist(browseId).getOrNull()?.playlist?.let { playlistItem ->
                                                 playlistItem.radioEndpoint?.let { radioEndpoint ->
                                                     withContext(Dispatchers.Main) {
                                                         playerConnection.playQueue(YouTubeQueue(radioEndpoint))
@@ -436,6 +417,7 @@ fun PlaylistMenu(
                                         context = context,
                                         topSongId = songs.firstOrNull()?.id,
                                         topSongArtworkUrl = songs.firstOrNull()?.song?.thumbnailUrl,
+                                        syncUtils = syncUtils,
                                     )
                                 }
                             )
@@ -475,7 +457,8 @@ fun PlaylistMenu(
                         )
                     )
                     resync.menuItem()?.let(::add)
-                    if (downloadPlaylist != true) {
+                    profileShare?.let { add(com.reosha.player.ui.screens.social.profileShareItem(it, onDismiss)) }
+                    if (downloadPlaylist != true && remoteIds.isNotEmpty()) {
                         add(
                             when (downloadState) {
                                 Download.STATE_COMPLETED -> {
@@ -521,21 +504,7 @@ fun PlaylistMenu(
                                             )
                                         },
                                         onClick = {
-                                            // imported files are already on the phone, with nothing online to download
-                                            songs.filterNot { it.song.isLocal }.forEach { song ->
-                                                val downloadRequest =
-                                                    DownloadRequest
-                                                        .Builder(song.id, song.id.toUri())
-                                                        .setCustomCacheKey(song.id)
-                                                        .setData(song.song.title.toByteArray())
-                                                        .build()
-                                                DownloadService.sendAddDownload(
-                                                    context,
-                                                    ExoDownloadService::class.java,
-                                                    downloadRequest,
-                                                    false,
-                                                )
-                                            }
+                                            toggleSongsDownload(downloadUtil, songs, Download.STATE_STOPPED)
                                         }
                                     )
                                 }
@@ -559,7 +528,44 @@ fun PlaylistMenu(
                             )
                         )
                     }
-                    playlist.playlist.shareLink?.let { shareLink ->
+                    if (autoPlaylist != true && downloadPlaylist != true && (currentPlaylist.playlist.remoteId != null || canCreateMochyLink)) {
+                        add(
+                            copyMochyPlaylistLinkItem(
+                                context = context,
+                                title = currentPlaylist.playlist.name,
+                                existingRemoteId = currentPlaylist.playlist.remoteId,
+                                onCreateLink = { done -> sharedPlaylists.shareLinkSoon(currentPlaylist.id, done) },
+                                onDismiss = onDismiss,
+                            )
+                        )
+                    }
+                    if (ytUrl != null) {
+                        add(
+                            copyYouTubePlaylistLinkItem(
+                                context = context,
+                                title = currentPlaylist.playlist.name,
+                                ytUrl = ytUrl,
+                                onDismiss = onDismiss,
+                            )
+                        )
+                    } else if (externalUrl != null) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.copy_link)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.link),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    copyPlaylistLink(context, currentPlaylist.playlist.name, externalUrl, R.string.link_copied)
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    effectiveShareLink?.let { shareLink ->
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.share)) },

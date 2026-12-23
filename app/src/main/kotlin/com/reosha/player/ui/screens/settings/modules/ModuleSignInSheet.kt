@@ -8,48 +8,55 @@ import androidx.compose.ui.unit.dp
 import com.reosha.player.R
 import com.reosha.player.importer.account.AccountService
 import com.reosha.player.module.AccountState
-import com.reosha.player.module.ReoshaModule
-import com.reosha.player.module.applemusic.AppleMusicModule
+import com.reosha.player.module.MochyModule
+import com.reosha.player.module.ServiceHeaders
+import com.reosha.player.module.ServiceIds
 import com.reosha.player.modules.security.ModuleUrlGuard
 import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.screens.settings.importsync.CaptureWebContent
 import com.reosha.player.ui.screens.settings.importsync.onSignInTick
 import com.reosha.player.ui.screens.settings.importsync.showBrowserSignInSheet
+import com.reosha.player.ui.screens.settings.importsync.spotifySignedInCookie
 import com.reosha.player.ui.screens.setup.onboarding.ProviderSquircle
 import com.reosha.player.viewmodels.ModulesViewModel
 
-// domains belonging to reosha's own logins that a third-party module can't hijack via shared webview cookies
+// domains belonging to mochy's own logins that an untrusted third-party module can't hijack via shared webview cookies
 private val ProtectedSignInHosts = setOf(
-    "google.com", "youtube.com", "googleapis.com",
-    "spotify.com", "dropbox.com", "onedrive.live.com", "live.com", "microsoftonline.com",
-    "last.fm", "libre.fm", "listenbrainz.org", "musicbrainz.org",
+    "google.com", "youtube.com", "googleapis.com", "discord.com", "discordapp.com",
+    "spotify.com", "apple.com", "dropbox.com", "onedrive.live.com", "live.com", "microsoftonline.com",
+    "last.fm", "libre.fm", "listenbrainz.org", "musicbrainz.org", "feed.mochy.fun", "mochy-module-feed.mochyy.workers.dev",
 )
 
-private fun isAllowedSignInUrl(url: String, builtIn: Boolean): Boolean {
+private fun isAllowedSignInUrl(url: String, trusted: Boolean): Boolean {
     if (!url.startsWith("https://", ignoreCase = true)) return false
     if (!ModuleUrlGuard.isSafeRemoteUrl(url)) return false
-    if (builtIn) return true
+    if (trusted) return true
     val host = runCatching { java.net.URI(url).host?.lowercase()?.trimEnd('.') }.getOrNull() ?: return false
     return ProtectedSignInHosts.none { blocked -> host == blocked || host.endsWith(".$blocked") }
 }
 
 /** opens the module's sign-in; [onDone] hears how it went once the account is in, the sheet closes itself */
-fun PopupSheetState.showModuleSignInSheet(module: ReoshaModule, viewModel: ModulesViewModel, onDone: (AccountState) -> Unit) {
+fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: ModulesViewModel, onDone: (AccountState) -> Unit) {
     val spec = module.signIn ?: return
-    val builtIn = module.info.id == AppleMusicModule.Id
-    if (!isAllowedSignInUrl(spec.startUrl, builtIn) || spec.sessionOrigins.any { !isAllowedSignInUrl(it, builtIn) }) {
-        onDone(AccountState.Expired("lol nice try"))
+    val id = module.info.id
+    val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && viewModel.isOfficialOrBuiltIn(id)
+    if (!isAllowedSignInUrl(spec.startUrl, trusted) || spec.sessionOrigins.any { !isAllowedSignInUrl(it, trusted) }) {
+        onDone(AccountState.Expired(com.reosha.player.App.string(R.string.s3_sign_in_blocked)))
         return
     }
-    val id = module.info.id
-    // apple music is the import's apple music: same page, same scripts pressing sign in and reading musickit's tokens
-    val importService = if (id == AppleMusicModule.Id) AccountService.APPLE_MUSIC else null
+    val importService = when (id) {
+        ServiceIds.APPLE_MUSIC -> AccountService.APPLE_MUSIC
+        ServiceIds.SPOTIFY -> AccountService.SPOTIFY
+        else -> null
+    }
+    val apple = trusted && importService == AccountService.APPLE_MUSIC
+    val startUrl = if (apple) requireNotNull(AccountService.APPLE_MUSIC.loginUrl) else spec.startUrl
     showBrowserSignInSheet(
         title = { stringResource(R.string.module_sign_in_to, module.info.name) },
         icon = {
             if (importService != null) ProviderSquircle(importService, size = 38.dp) else ModuleLogo(id, module.info.name, size = 38)
         },
-        startUrl = spec.startUrl,
+        startUrl = startUrl,
     ) { onUrlChange, close, modifier ->
         val finish: (AccountState) -> Unit = { state ->
             close()
@@ -60,10 +67,10 @@ fun PopupSheetState.showModuleSignInSheet(module: ReoshaModule, viewModel: Modul
             onDispose { }
         }
         CaptureWebContent(
-            startUrl = spec.startUrl,
+            startUrl = startUrl,
             playerOrigins = spec.sessionOrigins,
             apiHosts = importService?.apiHosts.orEmpty(),
-            desktopSite = spec.desktopSite,
+            desktopSite = apple || spec.desktopSite,
             onHeader = { name, value, at -> viewModel.onSignInHeader(id, name, value, at, finish) },
             onTick = { view ->
                 importService?.onSignInTick(
@@ -71,6 +78,11 @@ fun PopupSheetState.showModuleSignInSheet(module: ReoshaModule, viewModel: Modul
                     onApplePageProbe = { viewModel.onApplePageProbe(id, it, finish) },
                     onCookies = { viewModel.onAppleCookies(id, it, finish) },
                 )
+                if (id == ServiceIds.SPOTIFY) {
+                    spotifySignedInCookie()?.let { spDc ->
+                        viewModel.onSignInHeader(id, ServiceHeaders.SPOTIFY_COOKIE, spDc, "https://open.spotify.com/", finish)
+                    }
+                }
             },
             onExit = close,
             onUrlChange = onUrlChange,

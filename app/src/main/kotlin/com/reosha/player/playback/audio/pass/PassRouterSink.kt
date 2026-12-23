@@ -13,6 +13,7 @@ import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.audio.AudioSink
+import com.reosha.player.playback.StreamInspector
 import timber.log.Timber
 import java.nio.ByteBuffer
 
@@ -22,6 +23,7 @@ class PassRouterSink(
     private val normal: AudioSink,
     private val exclusive: PassSink,
     private val pass: AudioPass,
+    private val inspector: StreamInspector? = null,
 ) : AudioSink {
 
     /** the file the playing song was decoded from, set by the audio renderer just before its decoder starts */
@@ -39,6 +41,16 @@ class PassRouterSink(
     private var lastChannels: IntArray? = null
     private var decidedAt = -1
     private var playing = false
+    private var playerVolume = 1f
+    private var normalVolume = Float.NaN
+
+    private fun applyNormalVolume() {
+        val level = playerVolume * pass.handoverGain
+        if (normalVolume != level) {
+            normal.setVolume(level)
+            normalVolume = level
+        }
+    }
 
     override fun getFormatSupport(format: Format): Int {
         // a hi-res song is asked for as float while it could go exclusive: 24 bits fit a float whole
@@ -55,6 +67,8 @@ class PassRouterSink(
         lastBufferSize = specifiedBufferSize
         lastChannels = outputChannels
         configuredSource = sourceFormat
+        // stream info hears what the decoder hands over right away, even while a handover holds the sink back
+        inspector?.onSinkConfigured(inputFormat)
         route(inputFormat, fresh = true)
     }
 
@@ -81,14 +95,22 @@ class PassRouterSink(
     }
 
     private fun configureSink(target: AudioSink, format: Format) {
-        if (target === exclusive) exclusive.configure(format, configuredSource) else normal.configure(format, lastBufferSize, lastChannels)
+        if (target !== exclusive) {
+            normal.configure(format, lastBufferSize, lastChannels)
+            return
+        }
+        // an exclusive song skips the precision sink, so nothing resamples or dithers it
+        inspector?.onProcessing(null, dithered = false)
+        exclusive.configure(format, configuredSource)
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        if (pass.volumeFault) return false
         // an effect, the switch or the dac changed mid-song: the song carries on wherever it may go now
         if (decidedAt != pass.generation && retiring == null && !pendingConfigure) lastFormat?.let { route(it, fresh = false) }
         if (!prepareActive()) return false
         if (active !== exclusive) {
+            applyNormalVolume()
             return active.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         }
         return try {
@@ -144,6 +166,11 @@ class PassRouterSink(
 
     /** the exclusive output failed: the song goes on the normal way from this buffer, with no error shown */
     private fun fallBack(failure: PassFailure) {
+        if (failure is VolumeFailure) {
+            pass.stopForVolumeFault(failure)
+            exclusive.reset()
+            return
+        }
         val format = lastFormat ?: return
         Timber.tag("AudioPass").i("exclusive output stopped: ${failure.message}")
         pass.failed(format, configuredSource, failure.message ?: "")
@@ -214,6 +241,7 @@ class PassRouterSink(
         pendingConfigure = false
         configuredSource = null
         normal.reset()
+        normalVolume = Float.NaN
         exclusive.reset()
         active = normal
     }
@@ -250,14 +278,19 @@ class PassRouterSink(
     override fun setAudioSessionId(audioSessionId: Int) = normal.setAudioSessionId(audioSessionId)
     override fun setAuxEffectInfo(auxEffectInfo: AuxEffectInfo) = normal.setAuxEffectInfo(auxEffectInfo)
     override fun setPreferredDevice(audioDeviceInfo: AudioDeviceInfo?) = normal.setPreferredDevice(audioDeviceInfo)
-    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) = normal.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        normal.setOutputStreamOffsetUs(outputStreamOffsetUs)
+        // marks a new song for the exclusive side's meter too
+        exclusive.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
     override fun enableTunnelingV21() = normal.enableTunnelingV21()
     override fun disableTunneling() = normal.disableTunneling()
     override fun setOffloadMode(offloadMode: Int) = normal.setOffloadMode(offloadMode)
     override fun setOffloadDelayPadding(delayInFrames: Int, paddingInFrames: Int) = normal.setOffloadDelayPadding(delayInFrames, paddingInFrames)
     override fun getFormatOffloadSupport(format: Format) = normal.getFormatOffloadSupport(format)
     override fun setVolume(volume: Float) {
-        normal.setVolume(volume)
-        exclusive.setVolume(volume)
+        playerVolume = if (volume.isFinite()) volume.coerceIn(0f, 1f) else 0f
+        applyNormalVolume()
+        exclusive.setVolume(playerVolume)
     }
 }

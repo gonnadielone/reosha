@@ -47,19 +47,19 @@ object AppModule {
     ): InternalDatabase = Room
         // on a tv each profile has its own library; everywhere else this is the one database
         .databaseBuilder(context, InternalDatabase::class.java, com.reosha.player.link.tv.TvProfiles.databaseName(context))
-        // The one list in MusicDatabase.kt. This copy used to be its own, stopped at 35 -> 36, and
-        // every later version reached the phone as "no migration path" -> all tables dropped.
+        // the one list in the music database file, this copy used to be its own and stopped at 35 to 36 so every later version reached the phone as no migration path and all tables were dropped
         .addMigrations(*com.reosha.player.db.AllMigrations)
         .fallbackToDestructiveMigration(dropAllTables = true)
         .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+        // four query threads match wal readers so home, player, and lyrics queries never queue behind each other
         .setTransactionExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
-        .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
+        .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(4))
         .addCallback(object : androidx.room.RoomDatabase.Callback() {
             override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 super.onOpen(db)
                 try {
                     db.query("PRAGMA busy_timeout = 60000").close()
-                    db.query("PRAGMA cache_size = -4000").close()
+                    db.query("PRAGMA cache_size = -8000").close()
                     db.query("PRAGMA wal_autocheckpoint = 1000").close()
                     db.query("PRAGMA synchronous = NORMAL").close()
                 } catch (e: Exception) {
@@ -84,11 +84,17 @@ object AppModule {
     @Singleton
     @Provides
     @PlayerCache
+    fun providePlayerCacheLimit(@ApplicationContext context: Context): Int =
+        context.dataStore[MaxSongCacheSizeKey] ?: 1024
+
+    @Singleton
+    @Provides
+    @PlayerCache
     fun providePlayerCache(
         @ApplicationContext context: Context,
         databaseProvider: DatabaseProvider,
+        @PlayerCache cacheSize: Int,
     ): SimpleCache {
-        val cacheSize = context.dataStore[MaxSongCacheSizeKey] ?: 1024
         return SimpleCache(
             com.reosha.player.playback.StoragePlaces.dir(context, com.reosha.player.playback.StoredKind.SongCache),
             when (cacheSize) {

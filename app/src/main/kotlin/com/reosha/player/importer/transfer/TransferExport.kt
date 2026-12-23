@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.media3.database.DatabaseProvider
 import com.reosha.player.BuildConfig
+import com.reosha.player.R
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.di.ApplicationScope
 import com.reosha.player.playback.DownloadUtil
@@ -74,7 +75,7 @@ class TransferExporter @Inject constructor(
                 .onSuccess { _status.value = TransferExportStatus.Done }
                 .onFailure {
                     Timber.e(it, "User data export failed")
-                    _status.value = TransferExportStatus.Failed(it.message ?: "Couldn't export. Try again.")
+                    _status.value = TransferExportStatus.Failed(it.message ?: context.getString(R.string.s3_transfer_export_failed_retry))
                 }
         }
     }
@@ -94,11 +95,21 @@ class TransferExporter @Inject constructor(
 
     // one export at a time, in a scratch folder that's always cleaned up, failing with a message ready to show
     private suspend fun exclusive(block: suspend (work: File) -> TransferManifest): Result<TransferManifest> = withContext(Dispatchers.IO) {
-        if (!running.tryLock()) return@withContext Result.failure(TransferException("An export is already running."))
+        if (!running.tryLock()) return@withContext Result.failure(TransferException(context.getString(R.string.s3_transfer_export_running)))
         val work = File(context.cacheDir, "transfer_export").apply { deleteRecursively(); mkdirs() }
         try {
             runCatching { block(work) }
-                .recoverCatching { throw if (it is TransferException) it else TransferException("Couldn't export. Make sure there's free space and try again.", it) }
+                .recoverCatching { error ->
+                    val noSpace = generateSequence(error) { it.cause }.any {
+                        it.message?.contains("ENOSPC", ignoreCase = true) == true ||
+                            it.message?.contains("No space left", ignoreCase = true) == true
+                    }
+                    throw when {
+                        error is TransferException -> error
+                        noSpace -> TransferException(context.getString(R.string.s3_transfer_export_no_space), error)
+                        else -> TransferException(context.getString(R.string.s3_transfer_export_failed), error)
+                    }
+                }
         } finally {
             work.deleteRecursively()
             running.unlock()
@@ -112,7 +123,7 @@ class TransferExporter @Inject constructor(
             ?: runCatching {
                 context.contentResolver.openFileDescriptor(target, "w")?.let { ParcelFileDescriptor.AutoCloseOutputStream(it) }
             }.getOrNull()
-            ?: throw TransferException("Couldn't open the file you picked. Try picking another folder.")
+            ?: throw TransferException(context.getString(R.string.s3_transfer_export_open_failed))
 
     private suspend fun pack(work: File, withSongs: Boolean, onProgress: (Float) -> Unit, open: () -> OutputStream): TransferManifest {
         onProgress(0f)
@@ -170,8 +181,8 @@ class TransferExporter @Inject constructor(
             }
         }
         ZipOutputStream(buffered).use { zip ->
-            var currentLevel = Deflater.BEST_SPEED
-            zip.setLevel(currentLevel)
+            
+            zip.setLevel(Deflater.BEST_SPEED)
             zip.putText(TransferArchive.ManifestEntry, manifest.toJson().toString())
             zip.putText(TransferArchive.SettingsEntry, settings.toString())
             prefs.forEach { (name, json) -> zip.putText("${TransferArchive.PrefsPrefix}$name.json", json.toString()) }
@@ -179,12 +190,6 @@ class TransferExporter @Inject constructor(
             zip.putFile(TransferArchive.LibraryEntry, library, copyBuffer, report)
             if (hasMedia) zip.putFile(TransferArchive.MediaEntry, media, copyBuffer, report)
             for ((relative, file) in files) {
-                // songs are already squeezed, so they go in as they are and the export stays quick
-                val wantedLevel = if (relative.substringBefore('/') in TransferArchive.SongFolders) Deflater.NO_COMPRESSION else Deflater.BEST_SPEED
-                if (wantedLevel != currentLevel) {
-                    zip.setLevel(wantedLevel)
-                    currentLevel = wantedLevel
-                }
                 zip.putFile(TransferArchive.FilesPrefix + relative, file, copyBuffer, report)
             }
             zip.finish()
@@ -193,7 +198,7 @@ class TransferExporter @Inject constructor(
             if (stream is FileOutputStream) runCatching { stream.fd.sync() }
         }
         if (counting.bytesWritten <= 0L) {
-            throw TransferException("Export produced an empty file. Try picking another folder.")
+            throw TransferException(context.getString(R.string.s3_transfer_export_empty))
         }
         onProgress(1f)
         return manifest

@@ -3,8 +3,8 @@
 package com.reosha.player.importer
 
 import android.content.Context
-import com.music.innertube.models.Artist
-import com.music.innertube.models.SongItem
+import com.reosha.player.module.catalog.CatalogArtistRef as Artist
+import com.reosha.player.module.catalog.SongItem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString

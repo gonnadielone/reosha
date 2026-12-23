@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -53,6 +51,8 @@ import com.reosha.player.ui.player.menu.MenuSheetSurface
 import kotlinx.coroutines.launch
 import com.reosha.player.ui.component.RemoteFocus
 import com.reosha.player.ui.component.sheetHandleRoom
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 private val CardSurface = MenuRowSurface
 
@@ -118,7 +118,7 @@ fun UpdatePromptSheet(
                     .background(CardSurface)
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_reosha_symbol),
+                    painter = painterResource(R.drawable.ic_mochy_mark),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(52.dp),
@@ -182,7 +182,7 @@ fun UpdatePromptSheet(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = release.apkName ?: "reosha.apk",
+                        text = release.apkName ?: "mochy.apk",
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -190,7 +190,7 @@ fun UpdatePromptSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes)}",
+                        text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes, stringResource(R.string.final_unknown_size))}",
                         color = Color(0xFF9A9A9A),
                         fontSize = 11.sp,
                         maxLines = 1,

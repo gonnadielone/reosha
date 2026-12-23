@@ -1,4 +1,4 @@
-// a module page standing in for one of reosha's own: which one takes the page being opened, if any, and that page with a way back to reosha's (docs/wiki, taking over pages)
+// a module page standing in for one of mochy's own: which one takes the page being opened, if any, and that page with a way back to mochy's (docs/wiki, taking over pages)
 
 package com.reosha.player.ui.screens.settings.modules
 
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,10 +39,12 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import com.reosha.player.R
+import com.reosha.player.ui.component.containerTransformTarget
 import com.reosha.player.di.ModulesEntryPoint
 import com.reosha.player.modules.skin.ActiveSkin
 import com.reosha.player.modules.skin.Takeover
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.stableStatusBarsPadding
 import dagger.hilt.android.EntryPointAccessors
 
@@ -60,7 +61,7 @@ internal fun ModuleTakeover(route: String, entry: NavBackStackEntry, original: @
     val name = remember(route) { takeoverName(route) }
     val navController = LocalModuleNavController.current
     val takeover = if (name !in AllowedTakeovers) null else pickTakeover(ActiveSkin.takeovers, name)
-    // reosha's own page, once someone asked for it from the module's; kept while the page stays on the stack
+    // mochy's own page, once someone asked for it from the module's; kept while the page stays on the stack
     var showOriginal by rememberSaveable { mutableStateOf(false) }
     if (takeover == null || showOriginal || navController == null) {
         original()
@@ -80,7 +81,7 @@ private fun pickTakeover(all: Map<String, List<Takeover>>, name: String): Takeov
 private fun familyOf(name: String): String? = when (name) {
     "local_playlist", "online_playlist", "auto_playlist", "top_playlist", "cache_playlist" -> "playlist"
     "search_input" -> "search"
-    "reosha_settings" -> "settings_hub"
+    "mochy_settings" -> "settings_hub"
     else -> null
 }
 
@@ -103,7 +104,7 @@ private fun TakeoverPage(
         return
     }
     val subject = rememberPageSubject(name, entry)
-    if (name == "reosha_settings") {
+    if (name == "mochy_settings") {
         // settings takeover always pins a native escape bar above the module page so Modules and native Settings can never be hidden
         Column(Modifier.fillMaxSize().background(Color.Black)) {
             ModuleSafetyBanner(
@@ -116,7 +117,22 @@ private fun TakeoverPage(
             }
         }
     } else {
-        ModulePage(takeover.page, module, takeover.skin, registry::setField, navController, subject, onOriginal = onOriginal, backLabel = null)
+        // an album or playlist page grows out of the cover it was opened from, the same as mochy's own pages
+        val transitionKey = remember(name, entry) { takeoverTransitionKey(name, entry) }
+        Box(Modifier.fillMaxSize().containerTransformTarget(transitionKey)) {
+            ModulePage(takeover.page, module, takeover.skin, registry::setField, navController, subject, onOriginal = onOriginal, backLabel = null)
+        }
+    }
+}
+
+// the key mochy's own album and playlist pages grow from, so a module's page matches the cards that open it
+private fun takeoverTransitionKey(name: String, entry: NavBackStackEntry): String? {
+    val args = entry.arguments ?: return null
+    return when (name) {
+        "album" -> args.getString("albumId")?.let { "album-$it" }
+        "online_playlist", "local_playlist" -> args.getString("playlistId")?.let { "playlist-$it" }
+        "auto_playlist" -> args.getString("playlist")?.let { "playlist-$it" }
+        else -> null
     }
 }
 
@@ -162,14 +178,14 @@ private fun SafetyChip(label: String, onClick: () -> Unit) {
     }
 }
 
-// strict allowlist: login, backup, proxy, cipher, scrobble, experimental, and module-management pages can NEVER be taken over
+// strict allowlist: login, backup, proxy, cipher, discord, scrobble, experimental, and module-management pages can NEVER be taken over
 internal val AllowedTakeovers = setOf(
     "home", "history", "stats", "section_detail", "coming_soon",
     "search", "search_input", "explore", "mood_and_genres", "new_release",
-    "library", "library/songs", "library/playlists", "library/added", "local_genre",
+    "library", "library/songs", "library/playlists", "library/added", "library/albums", "library/artists", "local_genre",
     "library/local/added", "library/local/albums", "library/local/artists", "library/local/playlists",
     "library/cached/added", "library/cached/albums", "library/cached/artists", "library/cached/playlists",
     "library/imported", "library/imported/playlists", "library/imported/albums",
     "album", "artist", "playlist", "local_playlist", "online_playlist", "auto_playlist", "top_playlist", "cache_playlist",
-    "reosha_settings",
+    "mochy_settings",
 )

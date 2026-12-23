@@ -13,7 +13,7 @@ data class ScriptKnob(
     val choices: List<String>,
 )
 
-/** what reosha reads out of a liveprog script before it runs: its name, its knobs and which sections it has */
+/** what mochy reads out of a liveprog script before it runs: its name, its knobs and which sections it has */
 data class LiveprogScript(
     val description: String?,
     val tags: List<String>,

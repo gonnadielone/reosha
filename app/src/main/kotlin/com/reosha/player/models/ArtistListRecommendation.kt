@@ -2,11 +2,11 @@
 
 package com.reosha.player.models
 
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.CatalogItem
 
 data class ArtistGroup(
     val artistName: String,
     val artistId: String?,
     val artistThumbnailUrl: String?,
-    val items: List<YTItem>,
+    val items: List<CatalogItem>,
 )

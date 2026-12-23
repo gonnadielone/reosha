@@ -74,14 +74,24 @@ class TransportFadingPlayer(
         listeners -= listener
     }
 
-    // while reosha's own usb driver plays, android's music volume no longer reaches the dac: the volume keys and the system panel turn the dac's own knob instead
+    // while mochy's own usb driver plays, android's music volume no longer reaches the dac: the volume keys and the system panel turn the dac's own knob instead
     private val dac: AudioPass.DacVolume? get() = pass?.dacVolume?.value
 
     override fun getDeviceInfo(): DeviceInfo = if (dac != null) DacDevice else super.getDeviceInfo()
 
     override fun getDeviceVolume(): Int = dac?.let { (AudioPass.levelOf(it) * AudioPass.VolumeSteps).roundToInt() } ?: super.getDeviceVolume()
 
-    override fun isDeviceMuted(): Boolean = if (dac != null) false else super.isDeviceMuted()
+    override fun isDeviceMuted(): Boolean = dac?.muted ?: super.isDeviceMuted()
+
+    override fun setDeviceMuted(muted: Boolean, flags: Int) {
+        if (dac != null) pass?.setDacMuted(muted) else super.setDeviceMuted(muted, flags)
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun setDeviceMuted(muted: Boolean) {
+        if (dac != null) pass?.setDacMuted(muted) else super.setDeviceMuted(muted)
+    }
 
     override fun setDeviceVolume(volume: Int, flags: Int) {
         if (dac != null) pass?.setDacLevel(volume.toFloat() / AudioPass.VolumeSteps) else super.setDeviceVolume(volume, flags)
@@ -126,7 +136,7 @@ class TransportFadingPlayer(
         val commands = availableCommands
         listeners.forEach { listener ->
             listener.onDeviceInfoChanged(info)
-            listener.onDeviceVolumeChanged(volume, false)
+            listener.onDeviceVolumeChanged(volume, isDeviceMuted)
             listener.onAvailableCommandsChanged(commands)
         }
     }

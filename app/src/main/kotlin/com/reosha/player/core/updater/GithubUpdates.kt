@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.reosha.player.BuildConfig
+import com.reosha.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -13,13 +14,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 const val GithubOwner = "realidkroo"
-const val GithubRepo = "Reosha-Music"
+const val GithubRepo = "Mochy-Music"
 
 const val GithubProfileUrl = "https://github.com/$GithubOwner"
 const val GithubRepoUrl = "https://github.com/$GithubOwner/$GithubRepo"
 const val InstagramUrl = "https://www.instagram.com/furfurrfoxx/"
 // Threads names follow the Instagram one
 const val ThreadsUrl = "https://www.threads.net/@furfurrfoxx"
+// dev spaces hides the discord row while this is blank
+const val DiscordUrl = "https://discord.gg/NTmqVphbRY"
 
 private const val ReleasesApi =
     "https://api.github.com/repos/$GithubOwner/$GithubRepo/releases?per_page=20"
@@ -82,11 +85,8 @@ fun parseFullVersion(text: String): FullVersion {
 
 private const val CacheTtlMillis = 15L * 60L * 1000L
 
-// older releases in this repo are the app under its old id, so "downgrade" to one would add a second app instead
-private val FirstReleaseWithThisId = FullVersion(major = 8, minor = 2, patch = 3)
-
-// from 10.0.0 on the releases are the new reosha (byos, com.reosha.reoshamusic), a separate app this one can't update into, so only the migration sheet looks at them
-private val FirstNewReoshaRelease = FullVersion(major = 10, minor = 0, patch = 0)
+// older releases in this repo are the app under its old ids (musicfy, then com.reosha.player), so updating or "downgrading" to one would add a second app instead
+private val FirstReleaseWithThisId = FullVersion(major = 10, minor = 0, patch = 0)
 
 /** A release with the version it was parsed to, so it can be compared without parsing again. */
 private class ParsedRelease(val version: FullVersion, val release: GithubRelease)
@@ -129,20 +129,10 @@ private fun ParsedRelease.inChannel(channel: UpdateChannel) = channel == UpdateC
 /** The newest release on [channel], whatever is installed. */
 suspend fun getLatestRelease(channel: UpdateChannel, force: Boolean = false): Result<GithubRelease?> =
     getReleases(force).map { list ->
-        list.filter { it.inChannel(channel) && it.version.copy(buildNumber = 0) < FirstNewReoshaRelease }.maxByOrNull { it.version }?.release
+        list.filter { it.inChannel(channel) && it.version.copy(buildNumber = 0) >= FirstReleaseWithThisId }.maxByOrNull { it.version }?.release
     }
 
-/** the newest new reosha on [channel], null while there's none out yet */
-suspend fun getNewReoshaRelease(channel: UpdateChannel, force: Boolean = false): Result<GithubRelease?> =
-    getReleases(force).map { list ->
-        list.filter { it.inChannel(channel) && it.version.copy(buildNumber = 0) >= FirstNewReoshaRelease }.maxByOrNull { it.version }?.release
-    }
-
-/**
- * What "Downgrade to" offers, null when there's none: on release, the newest release before the
- * installed x.y.z (an older build of the same version doesn't count); on nightly, the nightly before
- * this one. A nightly never steps down to a release, that can break the library.
- */
+// what downgrade to offers or null when there's none, on release the newest release before the installed version where an older build of the same version doesn't count, on nightly the nightly before this one, and a nightly never steps down to a release since that can break the library
 suspend fun getPreviousRelease(channel: UpdateChannel, force: Boolean = false): Result<GithubRelease?> {
     val installed = parseFullVersion(BuildConfig.VERSION_NAME).copy(buildNumber = 0)
     return getReleases(force).map { list ->
@@ -161,7 +151,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "reosha-android")
+            setRequestProperty("User-Agent", "mochy-android")
         }
         val json = connection.inputStream.bufferedReader().use { it.readText() }
         val releases = JSONArray(json)
@@ -257,14 +247,13 @@ fun isNewerThanInstalled(candidateVersionText: String): Boolean {
 suspend fun downloadApk(
     context: Context,
     release: GithubRelease,
-    other: ApkVerifier.OtherApp? = null,
     onProgress: (Float) -> Unit,
 ): Result<File> = withContext(Dispatchers.IO) {
     runCatching {
-        val url = release.apkUrl ?: error("This release has no APK attached")
+        val url = release.apkUrl ?: error(context.getString(R.string.s3_update_no_apk_attached))
         val target = apkFileFor(context, release)
 
-        if (isDownloaded(context, release, other) && ApkVerifier.verifyUpdateApk(context, target, other)) {
+        if (isDownloaded(context, release) && ApkVerifier.verifyUpdateApk(context, target)) {
             onProgress(1f)
             return@runCatching target
         }
@@ -279,7 +268,7 @@ suspend fun downloadApk(
                 ?: connection.contentLengthLong.takeIf { it > 0 }
                 ?: -1L
             if (declaredTotal > ApkVerifier.MaxApkBytes) {
-                error("Update APK exceeds maximum allowed size")
+                error(context.getString(R.string.s3_update_apk_too_big))
             }
 
             connection.inputStream.use { input ->
@@ -291,7 +280,7 @@ suspend fun downloadApk(
                         if (read == -1) break
                         written += read
                         if (written > ApkVerifier.MaxApkBytes) {
-                            error("Update APK exceeded maximum allowed size")
+                            error(context.getString(R.string.s3_update_apk_exceeded_max))
                         }
                         output.write(buffer, 0, read)
                         if (declaredTotal > 0) onProgress((written.toFloat() / declaredTotal).coerceIn(0f, 1f))
@@ -306,23 +295,30 @@ suspend fun downloadApk(
             temp.copyTo(target, overwrite = true)
             temp.delete()
         }
-        if (!ApkVerifier.verifyUpdateApk(context, target, other)) {
+        if (!ApkVerifier.verifyUpdateApk(context, target)) {
             target.delete()
-            error("Update APK signature verification failed")
+            error(context.getString(R.string.s3_update_apk_signature_failed))
         }
         onProgress(1f)
         target
     }
 }
 
+// every release names its apk the same, so the tag goes in front or an older download passes for the new one
 fun apkFileFor(context: Context, release: GithubRelease): File =
-    ApkVerifier.safeApkFile(context, release.apkName)
+    ApkVerifier.safeApkFile(context, listOf(release.tag, release.apkName.orEmpty()).filter { it.isNotBlank() }.joinToString("-"))
 
-fun isDownloaded(context: Context, release: GithubRelease, other: ApkVerifier.OtherApp? = null): Boolean {
+fun isDownloaded(context: Context, release: GithubRelease): Boolean {
     val f = apkFileFor(context, release)
     if (!f.exists() || f.length() <= 0L) return false
     val sizeMatches = release.apkSizeBytes <= 0L || f.length() == release.apkSizeBytes
-    return sizeMatches && ApkVerifier.verifyUpdateApk(context, f, other)
+    return sizeMatches && ApkVerifier.verifyUpdateApk(context, f) && isApkOf(context, f, release)
+}
+
+// the apk has to say it's this release itself, or the installer says it's already installed and nothing changes
+private fun isApkOf(context: Context, apk: File, release: GithubRelease): Boolean {
+    val inside = ApkVerifier.archiveVersionName(context, apk) ?: return false
+    return parseFullVersion(inside).copy(buildNumber = 0) == parseFullVersion("${release.title} ${release.tag}").copy(buildNumber = 0)
 }
 
 fun canInstallPackages(context: Context): Boolean =
@@ -342,8 +338,8 @@ fun requestInstallPermission(context: Context) {
     }
 }
 
-fun installApk(context: Context, apk: File, other: ApkVerifier.OtherApp? = null): Boolean {
-    if (!ApkVerifier.verifyUpdateApk(context, apk, other)) {
+fun installApk(context: Context, apk: File): Boolean {
+    if (!ApkVerifier.verifyUpdateApk(context, apk)) {
         runCatching { apk.delete() }
         return false
     }
@@ -360,8 +356,8 @@ fun installApk(context: Context, apk: File, other: ApkVerifier.OtherApp? = null)
     return runCatching { context.startActivity(intent); true }.getOrDefault(false)
 }
 
-fun formatBytes(bytes: Long): String = when {
-    bytes <= 0 -> "unknown size"
+fun formatBytes(bytes: Long, unknown: String = "unknown size"): String = when {
+    bytes <= 0 -> unknown
     bytes >= 1_000_000 -> String.format("%.1f MB", bytes / 1_000_000f)
     else -> String.format("%.0f KB", bytes / 1000f)
 }

@@ -27,8 +27,11 @@ import com.reosha.player.viewmodels.ModulesViewModel
 import com.reosha.player.ui.component.sheetHandleRoom
 
 @Composable
-fun SkinCustomiseSheet(onDismiss: () -> Unit) {
-    val style = ActiveSkin.style
+fun SkinCustomiseSheet(
+    onDismiss: () -> Unit,
+    targetStyle: com.reosha.player.modules.skin.ModuleStyle? = null,
+) {
+    val style = targetStyle ?: ActiveSkin.style
     val skin = style?.skin
     val customise = style?.player?.customise
     val viewModel: ModulesViewModel = hiltViewModel()

@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,12 +59,15 @@ import com.reosha.player.lyrics.LyricsUtils
 import com.reosha.player.mixit.MixItBeatMatchMode
 import com.reosha.player.mixit.MixItEffect
 import com.reosha.player.mixit.MixItPlanner
+import com.reosha.player.mixit.MixItPreset
 import com.reosha.player.ui.component.PopupSheetHandle
 import com.reosha.player.ui.component.PopupSheetState
 import com.reosha.player.ui.component.SheetPillButton
 import com.reosha.player.ui.component.TopToaster
 import com.reosha.player.ui.component.pressBounce
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.resize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -74,9 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/**
- * Opens the Mix It Transition Editor bottom sheet for one consecutive song pair ([outSong] -> [inSong]).
- */
+// opens the mix it transition editor bottom sheet for one consecutive song pair
 internal fun PopupSheetState.showMixItTransitionEditor(
     playlistId: String,
     outSong: Song,
@@ -232,7 +231,10 @@ private fun MixItEditorContent(
             val cached = withContext(Dispatchers.IO) { conn.cachedTrackAnalysis(outSong.id) }
             if (cached != null) outAnalysis = cached
             val result = if (cached?.complete == true && cached.waveform.isNotEmpty()) cached
-            else conn.analyzeTrackForMixIt(outItem) ?: cached
+            // the wave fills in left to right as the song decodes, instead of appearing only at the end
+            else conn.analyzeTrackForMixIt(outItem) { partial ->
+                if (partial.analyzedMs > (outAnalysis?.analyzedMs ?: 0L)) outAnalysis = partial
+            } ?: cached
             if (result != null) outAnalysis = result
             analyzingOut = false
             result
@@ -241,7 +243,9 @@ private fun MixItEditorContent(
             val cached = withContext(Dispatchers.IO) { conn.cachedTrackAnalysis(inSong.id) }
             if (cached != null) inAnalysis = cached
             val result = if (cached?.complete == true && cached.waveform.isNotEmpty()) cached
-            else conn.analyzeTrackForMixIt(inItem) ?: cached
+            else conn.analyzeTrackForMixIt(inItem) { partial ->
+                if (partial.analyzedMs > (inAnalysis?.analyzedMs ?: 0L)) inAnalysis = partial
+            } ?: cached
             if (result != null) inAnalysis = result
             analyzingIn = false
             result
@@ -346,7 +350,20 @@ private fun MixItEditorContent(
                             color = MixItColors.Gold,
                         )
                     }
-                    if (!draft.presetName.isNullOrBlank()) {
+                    val storedPreset = remember(draft.presetName) {
+                        MixItPreset.fromStoredName(draft.presetName)
+                    }
+                    if (storedPreset != null) {
+                        Text(
+                            text = stringResource(storedPreset.titleRes),
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = MixItColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (!draft.presetName.isNullOrBlank()) {
                         Text(
                             text = draft.presetName!!,
                             fontFamily = InterFontFamily,
@@ -466,8 +483,8 @@ private fun MixItEditorContent(
         ) {
             // Visual Beat-Match pill (shows BPM sync direction directly, zero nasty descriptions!)
             val bmInteraction = remember { MutableInteractionSource() }
-            val bmLabel = remember(tempoSummary) {
-                if (tempoSummary.detail.isNotBlank()) tempoSummary.detail else tempoSummary.title
+            val bmLabel = remember(tempoSummary, beatMode, draft.customSpeedRatio, context) {
+                MixItPlanner.tempoMatchLabel(context, tempoSummary, beatMode, draft.customSpeedRatio)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -691,7 +708,11 @@ private fun TrackHeaderStrip(
                 }
             }
             val artistText = song.artists.joinToString { it.name }.ifBlank { "" }
-            val fxText = if (activeFx != MixItEffect.NONE) " · FX: ${activeFx.label}" else ""
+            val fxText = if (activeFx != MixItEffect.NONE) {
+                stringResource(R.string.mixit_fx_label, stringResource(activeFx.labelRes))
+            } else {
+                ""
+            }
             if (artistText.isNotBlank() || fxText.isNotBlank()) {
                 Text(
                     text = artistText + fxText,
@@ -728,7 +749,7 @@ private fun TrackArtThumb(url: String?) {
 private fun BpmOrLoadingChip(bpm: Float?, analyzing: Boolean) {
     when {
         bpm != null -> Text(
-            text = "${bpm.roundToInt()} BPM",
+            text = stringResource(R.string.aa_bpm, bpm.roundToInt().toString()),
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold,
             fontSize = 10.sp,
@@ -865,11 +886,7 @@ private fun EditPointTogglePill(
     }
 }
 
-/**
- * 3-line synced lyrics preview starting directly at the Start Box timestamp ([atMsProvider]),
- * showing the line at the start of the yellow box first, followed by the next 2 upcoming lines.
- * Derived on the active line index so 60 Hz preview playback only recomposes when the line advances.
- */
+// a 3 line synced lyrics preview starting right at the start box timestamp, showing the line at the start of the yellow box first then the next 2 upcoming lines, derived on the active line index so 60 hz preview playback only recomposes when the line advances
 @Composable
 private fun SyncedLyricsSnippet(
     lines: List<LyricsEntry>,
@@ -881,8 +898,7 @@ private fun SyncedLyricsSnippet(
     val startIdx by remember(lines) {
         androidx.compose.runtime.derivedStateOf {
             val atMs = currentAtMs()
-            // Prefer the first line beginning at/inside the start box (within 400ms tolerance),
-            // falling back to the active line being sung right at the start edge.
+            // prefer the first line beginning at or inside the start box within 400ms, falling back to the active line being sung right at the start edge
             val upcoming = lines.indexOfFirst { it.time >= atMs - 400L }
             when {
                 upcoming >= 0 && lines[upcoming].time <= atMs + 2_500L -> upcoming

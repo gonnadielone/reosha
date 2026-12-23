@@ -36,7 +36,7 @@ internal object UsbAudioDescriptors {
         val implicit: Implicit? = null,
     )
 
-    /** the capture stream an output paces itself by (implicit feedback): reosha runs it and counts what arrives */
+    /** the capture stream an output paces itself by (implicit feedback): mochy runs it and counts what arrives */
     data class Implicit(val streamingInterface: Int, val alt: Int, val endpoint: Int, val maxPacket: Int, val interval: Int, val frameBytes: Int, val rateControl: Boolean)
 
     /** the dac's own volume control on the path from the stream to its output */
@@ -267,6 +267,9 @@ internal object UsbAudioDescriptors {
     /** the one feature unit with a settable volume between the stream's terminal and an output; anything ambiguous means no volume */
     private fun volumeUnit(settings: List<Setting>, entities: Map<Pair<Int, Int>, Entity>): VolumeUnit? {
         val setting = settings.firstOrNull { !it.basic } ?: return null
+        // Never reuse a feature unit across unrelated terminals or channel layouts.
+        if (settings.any { it.controlInterface != setting.controlInterface || it.terminalLink != setting.terminalLink ||
+                it.channels != setting.channels || it.uac2 != setting.uac2 }) return null
         val control = setting.controlInterface
         val outputs = entities.values.filter { it.subtype == 0x03 && it.terminalType != 0x0101 && entities[control to it.id] === it }
         val found = mutableSetOf<VolumeUnit>()
@@ -278,13 +281,14 @@ internal object UsbAudioDescriptors {
                 val entity = entities[control to id] ?: break
                 if (unit == null && entity.subtype == 0x06 && entity.volumeChannels.isNotEmpty()) {
                     val channels = if (0 in entity.volumeChannels) listOf(0) else entity.volumeChannels.filter { it in 1..setting.channels }
+                    if (0 !in channels && channels.size != setting.channels) return null
                     unit = VolumeUnit(control, entity.id, setting.uac2, channels)
                 }
                 // a mixer or selector could route from somewhere else: guessing could turn the wrong thing down
                 if (entity.source.size != 1) break
                 id = entity.source.first()
             }
-            if (id == setting.terminalLink && unit != null) found += unit
+            if (id == setting.terminalLink) found += unit ?: return null
         }
         return found.singleOrNull()
     }
@@ -300,7 +304,7 @@ internal object UsbAudioDescriptors {
     private fun planFor(dac: Dac, s: Setting, rate: Int, sourceChannels: Int): List<Plan> {
         val data = s.endpoint ?: return emptyList()
         if (data.interval !in 1..4 || data.maxPacket == 0) return emptyList()
-        // an async output with no feedback endpoint paces itself off the dac's own capture stream, which reosha runs alongside
+        // an async output with no feedback endpoint paces itself off the dac's own capture stream, which mochy runs alongside
         val implicit = if (data.isAsync && s.feedback == null) implicitFor(dac, s, rate) ?: return emptyList() else null
         // uac1 with no rate request only plays the one rate it lists
         if (!s.uac2 && !data.rateControl && s.rates != listOf(rate to rate)) return emptyList()

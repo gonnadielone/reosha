@@ -46,7 +46,7 @@ object ProfileLock {
     suspend fun checkAnswer(context: Context, id: String, answer: String): LockCheck =
         check(context, id, normalizeAnswer(answer)) { it.answer }
 
-    private suspend fun check(context: Context, id: String, secret: String, stored: (ReoshaProfile) -> SaltedHash?): LockCheck {
+    private suspend fun check(context: Context, id: String, secret: String, stored: (MochyProfile) -> SaltedHash?): LockCheck {
         val profile = Profiles.byId(id) ?: return LockCheck.Wrong(0)
         val now = System.currentTimeMillis()
         if (profile.lockedUntil > now) return LockCheck.Waiting(profile.lockedUntil)

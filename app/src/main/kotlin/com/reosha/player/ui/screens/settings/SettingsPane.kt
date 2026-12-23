@@ -30,12 +30,13 @@ import com.reosha.player.ui.screens.settings.importsync.ImportSyncRoute
 import com.reosha.player.ui.screens.settings.integrations.IntegrationsRoute
 import com.reosha.player.ui.screens.settings.integrations.ScrobbleServiceRoute
 import com.reosha.player.ui.screens.settings.integrations.backup.BackupRoute
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordRoute
 import com.reosha.player.ui.screens.settings.modules.ModulesRoute
 import com.reosha.player.ui.screens.settings.storage.StorageRoute
 import com.reosha.player.ui.theme.InterFontFamily
 
 // the settings list's own route; on a wide screen it stays at the left while its pages open beside it
-const val SettingsListRoute = "reosha_settings"
+const val SettingsListRoute = "mochy_settings"
 
 // the pages that open beside the list on a wide screen; anything else (an artist, the player's equalizer from home) takes the whole width
 val SettingsPaneRoutes = setOf(
@@ -51,12 +52,16 @@ val SettingsPaneRoutes = setOf(
     "customisation_settings",
     "gesture_settings",
     StorageRoute,
+    SecuritySettingsRoute,
     IntegrationsRoute,
+    com.reosha.player.ui.screens.settings.integrations.IntegrationManageRoutePattern,
+    DiscordRoute,
     ScrobbleServiceRoute,
     BackupRoute,
     ProxySettingsRoute,
     ModulesRoute,
     "module/{id}",
+    com.reosha.player.ui.screens.settings.modules.ModuleCategoryRoutePattern,
     "cipher_settings",
     "experimental_settings",
     "playback_diagnostics",
@@ -66,6 +71,7 @@ val SettingsPaneRoutes = setOf(
     "import_progress",
     "youtube_sync",
     DevPlaygroundRoute,
+    com.reosha.player.ui.screens.devices.SteeredSettingsRoute,
 )
 
 // how wide the list is beside the open page: a phone's column on a phone on its side, a little more on a tablet
@@ -83,7 +89,13 @@ fun showsSettingsPane(backStack: List<NavBackStackEntry>, currentRoute: String?)
 fun settingsPaneSelection(backStack: List<NavBackStackEntry>): String? {
     val listAt = backStack.indexOfLast { it.destination.route == SettingsListRoute }
     if (listAt < 0) return null
-    return backStack.getOrNull(listAt + 1)?.destination?.route
+    val entry = backStack.getOrNull(listAt + 1) ?: return null
+    val route = entry.destination.route
+    if (route == com.reosha.player.ui.screens.devices.SteeredSettingsRoute) {
+        val section = entry.arguments?.getString("section")
+        if (!section.isNullOrBlank()) return com.reosha.player.ui.screens.devices.steeredSettingsRoute(section)
+    }
+    return route
 }
 
 // a page from the list opens beside it in place of the one that was open, so back goes to the list rather than through every page tried
@@ -99,7 +111,7 @@ fun NavController.openSettingsPage(route: String) {
 fun SettingsListPane(navController: NavController, selectedRoute: String?, modifier: Modifier = Modifier) {
     val windowWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     Box(modifier = modifier.width(settingsListWidth(windowWidth)).fillMaxHeight()) {
-        ReoshaSettingsScreen(navController = navController, pane = SettingsPane(selectedRoute))
+        MochySettingsScreen(navController = navController, pane = SettingsPane(selectedRoute))
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -125,7 +137,7 @@ fun SettingsPanePlaceholder() {
             modifier = Modifier.padding(horizontal = 40.dp),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_reosha_symbol),
+                painter = painterResource(R.drawable.ic_mochy_mark),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.35f),
                 modifier = Modifier.size(40.dp),

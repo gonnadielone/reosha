@@ -24,6 +24,37 @@ internal object SkinPlayerParser {
             .distinctBy { it.id }
     }
 
+    /** "lockScreen" and "lockScreens" together: custom lock screen players, stripped of chevron menus and page openers */
+    fun lockScreens(single: JsonElement?, list: JsonElement?, fallbackName: String, fromZip: Boolean): List<SkinPlayer> {
+        val raw = listOfNotNull(single as? JsonObject) + (list as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        return raw.take(MaxPlayers)
+            .mapIndexedNotNull { i, o ->
+                withVariants(o, fallbackName, fromZip, defaultId = if (i == 0) "lock" else "lock$i")
+                    ?.let(::sanitizeLockScreen)
+            }
+            .distinctBy { it.id }
+    }
+
+    // lock screen skins never show chevron menus, drag handles, or sub-pages over the keyguard
+    private fun sanitizeLockScreen(p: SkinPlayer): SkinPlayer = p.copy(
+        menu = emptyList(),
+        menuButton = SkinMenuButton(MenuSide.Hidden, color = null, fill = null),
+        handle = false,
+        lyricsPage = null,
+        queuePage = null,
+        variants = p.variants.map { v ->
+            v.copy(
+                player = v.player.copy(
+                    menu = emptyList(),
+                    menuButton = SkinMenuButton(MenuSide.Hidden, color = null, fill = null),
+                    handle = false,
+                    lyricsPage = null,
+                    queuePage = null,
+                ),
+            )
+        },
+    )
+
     private fun withVariants(o: JsonObject, fallbackName: String, fromZip: Boolean, defaultId: String): SkinPlayer? {
         val id = o.string("id")?.lowercase()?.takeIf { PlayerId.matches(it) } ?: defaultId
         val base = player(o, fallbackName, fromZip)?.copy(id = id) ?: return null
@@ -56,7 +87,7 @@ internal object SkinPlayerParser {
         return SkinVariant(id, v.string("name")?.take(40) ?: id, player.copy(id = parsed.id, name = parsed.name, editor = parsed.editor), values)
     }
 
-    /** null when it has no block reosha knows; shaders only count from a zip, the same as a glass */
+    /** null when it has no block mochy knows; shaders only count from a zip, the same as a glass */
     fun player(o: JsonObject, fallbackName: String, fromZip: Boolean): SkinPlayer? {
         val reader = Reader(fromZip, styleSheet(o["styles"]), SkinAnimationParser.library(o["keyframes"]))
         val blocks = reader.blocks(o["blocks"], depth = 0)
@@ -107,10 +138,10 @@ internal object SkinPlayerParser {
         return player(JsonObject(merged), fallbackName, fromZip)?.copy(menu = emptyList(), header = emptyList())
     }
 
-    /** a module sheet: a layout of blocks in reosha's own sheet ("look": "reosha") or drawn entirely by the module */
+    /** a module sheet: a layout of blocks in mochy's own sheet ("look": "mochy") or drawn entirely by the module */
     fun sheet(id: String, o: JsonObject, fallbackName: String, fromZip: Boolean): SkinSheet? {
         val layout = player(JsonObject(o - "lyricsPage" - "queuePage"), fallbackName, fromZip) ?: return null
-        val look = if (o.string("look")?.lowercase() == "own" || o.string("style")?.lowercase() == "own") SheetLook.Own else SheetLook.Reosha
+        val look = if (o.string("look")?.lowercase() == "own" || o.string("style")?.lowercase() == "own") SheetLook.Own else SheetLook.Mochy
         return SkinSheet(
             id = id,
             look = look,
@@ -123,7 +154,7 @@ internal object SkinPlayerParser {
         )
     }
 
-    /** a look's mini player: blocks in a row over the pill, and no background of its own unless it names one, so reosha's glass shows */
+    /** a look's mini player: blocks in a row over the pill, and no background of its own unless it names one, so mochy's glass shows */
     fun mini(o: JsonObject, fallbackName: String, fromZip: Boolean): SkinPlayer? {
         val parsed = player(o, fallbackName, fromZip) ?: return null
         return parsed.copy(
@@ -188,7 +219,7 @@ internal object SkinPlayerParser {
         }
     }
 
-    /** one of reosha's controls by "action", else a sheet, route, link, page or search */
+    /** one of mochy's controls by "action", else a sheet, route, link, page or search */
     fun target(o: JsonObject): SkinTarget? =
         buttonKind(o.string("action"))?.let(SkinTarget::Control) ?: SkinParser.actionTarget(o)?.let(SkinTarget::Action)
 
@@ -374,6 +405,8 @@ internal object SkinPlayerParser {
                 aspect = aspect(o["aspect"]) ?: 1f,
                 fit = o.string("fit")?.lowercase() == "fit",
                 media = coverMedia(o["media"]),
+                effect = (o["effect"] as? JsonObject)?.let(::shader),
+                bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: false,
             )
             "title" -> SkinBlock.Title(textOf(o, 24f, FontWeight.Bold, SkinColor.Ink))
             "artist" -> SkinBlock.Artist(textOf(o, 16f, FontWeight.Medium, SkinColor.InkSoft))
@@ -393,7 +426,7 @@ internal object SkinPlayerParser {
             }
             "box", "panel", "card" -> box(o, depth)
             "bottombar", "deck" -> bottomBar(o)
-            "queue", "upnext" -> if (o.string("style")?.lowercase() in ReoshaStyles) SkinBlock.ReoshaQueue(fillHeight(o), header = o.bool("header") ?: false) else queueList(o)
+            "queue", "upnext" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyQueue(fillHeight(o), header = o.bool("header") ?: false) else queueList(o)
             "scroll", "scroller" -> scroll(o, depth)
             "volume" -> volume(o)
             "path", "vector", "svg" -> vector(o)
@@ -401,6 +434,7 @@ internal object SkinPlayerParser {
                 style = when (o.string("style")?.lowercase()) {
                     "thick" -> ProgressStyle.Thick
                     "pill" -> ProgressStyle.Pill
+                    "thin", "capsule", "interactive" -> ProgressStyle.Thin
                     else -> ProgressStyle.Line
                 },
                 color = skinColor(o.string("color")) ?: SkinColor.Ink,
@@ -414,33 +448,39 @@ internal object SkinPlayerParser {
                 color = skinColor(o.string("color")),
                 icon = skinColor(o.string("icon")),
             )
-            "lyrics" -> if (o.string("style")?.lowercase() in ReoshaStyles) SkinBlock.ReoshaLyrics(fillHeight(o), header = o.bool("header") ?: false) else {
+            "lyrics" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyLyrics(fillHeight(o), header = o.bool("header") ?: false) else {
                 // a flowing list is small words, the sung-through kind needs room for its big ones
                 val style = o.string("style")?.lowercase()
-                val flow = style == "flow" || style == "flowing"
+                val terminal = style == "terminal"
+                val flow = terminal || style == "flow" || style == "flowing"
                 val custom = if (style == "custom") SkinLyricsParser.style(o, library, ::lyricShader) else null
                 SkinBlock.Lyrics(
-                    height = (o.float("height") ?: if (flow) 72f else if (custom != null) 260f else 160f).coerceIn(if (flow) 16f else 60f, 800f).dp,
+                    height = (o.float("height") ?: if (terminal) 360f else if (flow) 72f else if (custom != null) 260f else 160f).coerceIn(if (flow) 16f else 60f, 1000f).dp,
                     size = (o.float("size") ?: if (flow) 14f else 28f).coerceIn(if (flow) 8f else 14f, 60f).sp,
                     color = skinColor(o.string("color")) ?: SkinColor.Ink,
                     flow = flow,
                     active = skinColor(o.string("active")),
-                    prefix = o.string("prefix")?.take(8).orEmpty(),
-                    align = skinAlign(o.string("align")),
+                    prefix = o.string("prefix")?.take(8) ?: if (terminal) "> " else "",
+                    align = skinAlign(o.string("align")) ?: if (terminal) SkinAlign.Start else null,
                     custom = custom,
-                    blur = (o.float("blur") ?: o.float("lineBlur") ?: 0f).coerceIn(0f, 20f),
-                    pastBlur = o.float("pastBlur")?.coerceIn(0f, 20f),
-                    nextBlur = o.float("nextBlur")?.coerceIn(0f, 20f),
-                    edgeFade = o.bool("edgeFade") ?: true,
+                    blur = if (terminal) 0f else (o.float("blur") ?: o.float("lineBlur") ?: 0f).coerceIn(0f, 20f),
+                    pastBlur = if (terminal) 0f else o.float("pastBlur")?.coerceIn(0f, 20f),
+                    nextBlur = if (terminal) 0f else o.float("nextBlur")?.coerceIn(0f, 20f),
+                    edgeFade = o.bool("edgeFade") ?: !terminal,
                     gap = (o.float("gap") ?: 6f).coerceIn(0f, 32f).dp,
                     weight = skinWeight(o.string("weight")),
-                    activeScale = (o.float("activeScale") ?: 1.06f).coerceIn(0.85f, 1.35f),
+                    activeScale = (o.float("activeScale") ?: if (terminal) 1f else 1.06f).coerceIn(0.85f, 1.35f),
                     pastOpacity = (o.float("pastOpacity") ?: 0.35f).coerceIn(0.05f, 1f),
                     nextOpacity = (o.float("nextOpacity") ?: 0.6f).coerceIn(0.05f, 1f),
-                    linesAbove = (o.float("linesAbove")?.toInt() ?: 1).coerceIn(0, 4),
+                    linesAbove = (o.float("linesAbove")?.toInt() ?: if (terminal) 3 else 1).coerceIn(0, 8),
                     sweep = o.bool("sweep") ?: false,
                     translation = o.bool("translation") ?: o.bool("readings") ?: false,
-                    seek = o.bool("seek") ?: false,
+                    seek = o.bool("seek") ?: terminal,
+                    terminal = terminal,
+                    timestamps = o.bool("timestamps") ?: terminal,
+                    cursor = o.bool("cursor") ?: terminal,
+                    activeFill = skinColor(o.string("activeFill")),
+                    activeInk = skinColor(o.string("activeInk")),
                 )
             }
             "blur" -> SkinBlock.Blur(
@@ -542,31 +582,41 @@ internal object SkinPlayerParser {
             )
         }
 
-        // { "type": "queue", "limit": 5, "covers": true, "tap": "play" }: upcoming songs right in the player
-        private fun queueList(o: JsonObject): SkinBlock = SkinBlock.QueueList(
-            limit = (o.float("limit")?.toInt() ?: 4).coerceIn(1, 20),
-            covers = o.bool("covers") ?: true,
-            coverSize = (o.float("coverSize") ?: 40f).coerceIn(24f, 72f).dp,
-            corner = (o.float("corner") ?: 10f).coerceIn(0f, 36f).dp,
-            gap = (o.float("gap") ?: 10f).coerceIn(0f, 32f).dp,
-            text = textOf(o, 14f, FontWeight.SemiBold, SkinColor.Ink),
-            artistColor = skinColor(o.string("artistColor")) ?: SkinColor.InkSoft,
-            times = o.bool("times") ?: false,
-            numbers = o.bool("numbers") ?: false,
-            tap = when (o.string("tap")?.lowercase()) {
-                "queue", "open" -> QueueTap.Queue
-                "none", "off", "false" -> QueueTap.None
-                else -> QueueTap.Play
-            },
-            height = o.float("height")?.coerceIn(60f, 600f)?.dp,
-            empty = o.string("empty")?.take(80),
-        )
+        // { "type": "queue", "style": "tree", "limit": 50, "reorder": true, "remove": true }: upcoming songs or interactive queue tree right in the player or queuePage
+        private fun queueList(o: JsonObject): SkinBlock {
+            val tree = o.string("style")?.lowercase() in setOf("tree", "terminal")
+            return SkinBlock.QueueList(
+                limit = (o.float("limit")?.toInt() ?: if (tree) 50 else 4).coerceIn(1, 200),
+                covers = o.bool("covers") ?: !tree,
+                coverSize = (o.float("coverSize") ?: 40f).coerceIn(24f, 72f).dp,
+                corner = (o.float("corner") ?: if (tree) 0f else 10f).coerceIn(0f, 36f).dp,
+                gap = (o.float("gap") ?: if (tree) 4f else 10f).coerceIn(0f, 32f).dp,
+                text = textOf(o, 14f, FontWeight.SemiBold, SkinColor.Ink),
+                artistColor = skinColor(o.string("artistColor")) ?: SkinColor.InkSoft,
+                times = o.bool("times") ?: tree,
+                numbers = o.bool("numbers") ?: tree,
+                tap = when (o.string("tap")?.lowercase()) {
+                    "queue", "open" -> QueueTap.Queue
+                    "none", "off", "false" -> QueueTap.None
+                    else -> QueueTap.Play
+                },
+                height = o.float("height")?.coerceIn(60f, 1200f)?.dp,
+                empty = o.string("empty")?.take(80),
+                tree = tree,
+                showCurrent = o.bool("showCurrent") ?: tree,
+                showHistory = o.bool("showHistory") ?: tree,
+                collapsible = o.bool("collapsible") ?: true,
+                reorder = o.bool("reorder") ?: tree,
+                remove = o.bool("remove") ?: tree,
+            )
+        }
 
         // { "type": "volume", "style": "line", "color": "ink", "icons": true }
         private fun volume(o: JsonObject): SkinBlock = SkinBlock.Volume(
             style = when (o.string("style")?.lowercase()) {
                 "thick" -> ProgressStyle.Thick
                 "pill" -> ProgressStyle.Pill
+                "thin", "capsule", "interactive" -> ProgressStyle.Thin
                 else -> ProgressStyle.Line
             },
             color = skinColor(o.string("color")) ?: SkinColor.Ink,
@@ -587,7 +637,7 @@ internal object SkinPlayerParser {
             return SkinPictureSource.Asset(raw)
         }
 
-        // { "type": "bottomBar", "style": "cards", "glass": true } or "pills", or reosha's own "volume"
+        // { "type": "bottomBar", "style": "cards", "glass": true } or "pills", or mochy's own "volume"
         private fun bottomBar(o: JsonObject): SkinBlock {
             val kind = when (o.string("style")?.lowercase()) {
                 "pills", "pill", "buttons" -> BottomBarKind.Pills
@@ -707,7 +757,7 @@ internal object SkinPlayerParser {
             return trimmed.takeIf { ext in SkinFiles.SurfaceAssetKinds }
         }
 
-        // the lyrics' fill and effect, "shader" or a plain file name, with the lyrics' own uniforms kept for reosha
+        // the lyrics' fill and effect, "shader" or a plain file name, with the lyrics' own uniforms kept for mochy
         private fun lyricShader(element: JsonElement?): SkinShaderSource? {
             if (!fromZip) return null
             val o = (element as? JsonObject) ?: (element as? JsonPrimitive)?.contentOrNull?.let { JsonObject(mapOf("shader" to JsonPrimitive(it))) } ?: return null
@@ -829,6 +879,7 @@ internal object SkinPlayerParser {
         "search" -> ButtonKind.Search
         "home" -> ButtonKind.Home
         "back", "navigateup" -> ButtonKind.Back
+        "unlock", "dismisslock", "exitlock", "lockclose" -> ButtonKind.Unlock
         else -> null
     }
 
@@ -843,7 +894,7 @@ internal object SkinPlayerParser {
     private val Ambient = SkinBackground.Player(PlayerBackgroundStyle.AMBIENT)
     private val BlurredCover = SkinBackground.Player(PlayerBackgroundStyle.APPLE_MUSIC)
     private val ShaderKinds = listOf(".agsl", ".sksl")
-    // the loops a cover can play: videos reosha streams itself, and pictures android animates
+    // the loops a cover can play: videos mochy streams itself, and pictures android animates
     private val LoopFile = Regex("""\.(mp4|webm|m3u8|gif|webp)$""", RegexOption.IGNORE_CASE)
     private const val MaxMedia = 4
     private const val MaxBlocks = 40
@@ -869,9 +920,9 @@ internal object SkinPlayerParser {
     private val NextCoverToken = Regex("""\{next([1-9]|10)?cover\}""", RegexOption.IGNORE_CASE)
     // a sub-style adds to these by name instead of replacing them whole
     private val MergedKeys = listOf("styles", "keyframes")
-    // "style": "reosha" on lyrics or a queue puts reosha's own in the module's layout
-    private val ReoshaStyles = setOf("reosha", "page", "full")
-    // what reosha hands every player shader itself
+    // "style": "mochy" on lyrics or a queue puts mochy's own in the module's layout
+    private val MochyStyles = setOf("mochy", "page", "full")
+    // what mochy hands every player shader itself
     val PlayerUniforms = setOf(
         "size", "time", "progress", "level", "bass", "mid", "treble", "playing", "density", "played", "remaining", "cover", "accent",
         "line", "lineCount", "lineProgress", "wordProgress", "singing", "position", "duration",

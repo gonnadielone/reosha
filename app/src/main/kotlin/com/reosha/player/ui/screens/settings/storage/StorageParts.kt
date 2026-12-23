@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,16 +57,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reosha.player.ui.component.pressBounce
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
 import kotlin.math.roundToInt
 import com.reosha.player.ui.component.RemoteFocus
+import com.reosha.player.ui.theme.RoundedCornerShape
 
 internal val StorageCard = Color(0xFF1C1C1E)
 internal val StorageTrack = Color(0xFF3A3A3C)
 internal val StorageMuted = Color(0xFF8E8E93)
 internal val StorageDanger = Color(0xFFF07A70)
 
-internal val ReoshaGreen = Color(0xFF86EF7F)
+internal val MochyGreen = Color(0xFF86EF7F)
 internal val OthersGrey = Color(0xFF6E6E73)
 internal val CacheOrange = Color(0xFFF5B26B)
 internal val DatabaseRed = Color(0xFFEE6E5E)

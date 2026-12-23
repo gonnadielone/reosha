@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-// keeps the phone reachable for its paired devices while reosha is closed, with a quiet notification saying so
+// keeps the phone reachable for its paired devices while mochy is closed, with a quiet notification saying so
 @AndroidEntryPoint
 class PhoneLinkService : Service() {
     @Inject
@@ -97,11 +97,10 @@ class PhoneLinkService : Service() {
         if (watching) return
         watching = true
         scope.launch {
-            // posted again only when its words change, so one swiped away on android 14+ stays away instead of coming back every 30 seconds;
-            // only tick while a device is actually live or streaming so an idle link does zero periodic wakeups
+            // posted again only when its words change so one swiped away on android 14 and up stays away instead of coming back every 30 seconds, and only tick while a device is actually live or streaming so an idle link does zero periodic wakeups
             combine(host.devices, host.live, host.lastStream) { _, live, streams ->
                 live.isNotEmpty() || streams.isNotEmpty()
-            }.flatMapLatest { hasActivity ->
+            }.distinctUntilChanged().flatMapLatest { hasActivity ->
                 if (hasActivity) ticks() else flowOf(Unit)
             }.map { status() }
                 .distinctUntilChanged()
@@ -154,7 +153,7 @@ class PhoneLinkService : Service() {
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, ChannelId)
-            .setSmallIcon(R.drawable.reosha_notification)
+            .setSmallIcon(R.drawable.mochy_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)
@@ -174,7 +173,7 @@ class PhoneLinkService : Service() {
         // a tv that fetched a song from here this recently counts as streaming
         private const val StreamingForMs = 3 * 60_000L
 
-        // android 12+ refuses this from the background, the link then only runs while reosha itself is up
+        // android 12+ refuses this from the background, the link then only runs while mochy itself is up
         fun start(context: Context) {
             if (context.isTelevision()) return
             if (!PhoneLinkHost.shouldStartInBackground(context)) return
@@ -188,7 +187,7 @@ class PhoneLinkService : Service() {
     }
 }
 
-// a phone that restarts comes back on for its devices without opening reosha first
+// a phone that restarts comes back on for its devices without opening mochy first
 class PhoneLinkBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return

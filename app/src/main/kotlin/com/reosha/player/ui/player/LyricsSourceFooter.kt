@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import com.reosha.player.R
 import com.reosha.player.lyrics.EmbeddedLyrics
 import com.reosha.player.lyrics.LyricsProviderRegistry
-import com.reosha.player.lyrics.UnisonLyricsProvider
 import com.reosha.player.ui.theme.InterFontFamily
 import com.reosha.player.ui.utils.safeOpenUri
 import com.reosha.player.viewmodels.LyricsMenuViewModel
@@ -68,24 +67,22 @@ private val ButtonTextStyleCache = com.reosha.player.ui.theme.globalTextStyle(
 )
 private val ButtonTextStyle: TextStyle get() = ButtonTextStyleCache.current()
 
-/**
- * The end of the lyrics page: where these lyrics came from, a button to pick another source and,
- * when the source is open source, a button that opens its project on GitHub to star it.
- */
+// the end of the lyrics page, where these lyrics came from, a button to pick another source and wehn the source is open source a button that opens its project on github to star it
 @Composable
 internal fun LyricsSourceFooter(
     provider: String,
     onSwitchSource: (() -> Unit)?,
     modifier: Modifier = Modifier,
     rawLyrics: String? = null,
+    lines: List<com.reosha.player.lyrics.LyricsEntry>,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val project = remember(provider) { LyricsProviderRegistry.getProject(provider) }
     val website = remember(provider) { LyricsProviderRegistry.getWebsite(provider) }
-    // unison's license asks for both the song page and the submitter's profile to be linked here
+    // some community lyrics providers include a header credit line for song and submitter links
     val unisonCredit = remember(provider, rawLyrics) {
-        if (provider == UnisonLyricsProvider.name) UnisonLyricsProvider.parseCredit(rawLyrics) else null
+        if (provider == "Unison") parseLyricsCredit(rawLyrics) else null
     }
     val sourceUrl = unisonCredit?.songUrl ?: website
 
@@ -116,6 +113,37 @@ internal fun LyricsSourceFooter(
                 StarOnGitHubButton(onClick = { uriHandler.safeOpenUri(context, project.repoUrl) })
             }
         }
+        ReadingCredit(lines)
+    }
+}
+
+// which library the readings over the lines came from, and that they're machine made, only while readings are showing
+@Composable
+private fun ReadingCredit(lines: List<com.reosha.player.lyrics.LyricsEntry>) {
+    val switch = remember(lines) { romanizeSwitchFor(lines) }
+    val key = switch ?: com.reosha.player.constants.LyricsRomanizeJapaneseKey
+    val (on) = com.reosha.player.utils.rememberPreference(key, defaultValue = com.reosha.player.constants.defaultRomanize(key))
+    val (script) = com.reosha.player.utils.rememberPreference(
+        com.reosha.player.constants.LyricsReadingScriptKey,
+        defaultValue = com.reosha.player.constants.defaultReadingScript(),
+    )
+    if (switch == null || !on) return
+    val library = when (switch) {
+        com.reosha.player.constants.LyricsRomanizeJapaneseKey -> "Kuromoji"
+        com.reosha.player.constants.LyricsRomanizeChineseKey -> "TinyPinyin"
+        else -> "Mochy"
+    }
+    // only japanese and chinese turn into hangul, the rest stay in latin letters
+    val inHangul = script == "hangul" && library != "Mochy"
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LabeledText(
+            label = stringResource(R.string.pc_lyrics_reading_source),
+            value = if (inHangul) stringResource(R.string.pc_lyrics_reading_in_hangul, library) else library,
+        )
+        Text(
+            text = stringResource(R.string.pc_lyrics_reading_note),
+            style = FooterTextStyle.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        )
     }
 }
 
@@ -213,4 +241,23 @@ private fun FooterButton(
 @Composable
 private fun FooterIcon(icon: ImageVector, tint: Color) {
     Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+}
+
+internal data class LyricsCredit(val songUrl: String?, val submitterName: String?, val submitterUrl: String?)
+
+internal fun parseLyricsCredit(raw: String?): LyricsCredit? {
+    if (raw.isNullOrBlank()) return null
+    val line = raw.lineSequence().firstOrNull { it.trim().startsWith("[unison:") }?.trim() ?: return null
+    val inner = line.removePrefix("[unison:").removeSuffix("]")
+    val parts = inner.split("|", limit = 3)
+    if (parts.size != 3) return null
+    val videoId = parts[0].trim().takeIf { it.isNotEmpty() }
+    val keyId = parts[1].trim().takeIf { it.isNotEmpty() }
+    val displayName = parts[2].trim().takeIf { it.isNotEmpty() }
+    if (videoId == null && displayName == null) return null
+    return LyricsCredit(
+        songUrl = videoId?.let { "https://unison.betterlyrics.org/song/$it" } ?: "https://unison.betterlyrics.org",
+        submitterName = displayName,
+        submitterUrl = keyId?.let { "https://unison.betterlyrics.org/curator/$it" },
+    )
 }

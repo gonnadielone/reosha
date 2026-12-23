@@ -42,19 +42,19 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-/** one drive reosha keeps things on, for its own overall card */
+/** one drive mochy keeps things on, for its own overall card */
 data class DriveUsage(
     val label: String,
     val isPhone: Boolean,
     val total: Long,
     val free: Long,
-    /** what reosha has on this drive */
-    val reosha: Long,
+    /** what mochy has on this drive */
+    val mochy: Long,
 ) {
-    val othersUsed: Long get() = (total - free - reosha).coerceAtLeast(0L)
+    val othersUsed: Long get() = (total - free - mochy).coerceAtLeast(0L)
 }
 
-/** How much room Reosha takes, in the four parts the Storage page shows, and every drive it sits on. */
+/** How much room Mochy takes, in the four parts the Storage page shows, and every drive it sits on. */
 data class StorageUsage(
     /** the phone first, then any memory card holding downloads or the cache */
     val drives: List<DriveUsage>,
@@ -68,7 +68,7 @@ data class StorageUsage(
     /** the app itself and its settings, everything not counted above */
     val appData: Long,
 ) {
-    val reosha: Long get() = cache + downloads + database + localCovers + appData
+    val mochy: Long get() = cache + downloads + database + localCovers + appData
     val phone: DriveUsage get() = drives.first()
 }
 
@@ -122,7 +122,7 @@ class StorageViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Walks Reosha's folders again. The page calls it on open and whenever the downloads change. */
+    /** Walks Mochy's folders again. The page calls it on open and whenever the downloads change. */
     fun measure() {
         viewModelScope.launch { _usage.value = withContext(Dispatchers.IO) { readUsage() } }
     }
@@ -130,6 +130,7 @@ class StorageViewModel @Inject constructor(
     /** Songs kept from streaming and every cover picture. Downloads and the library stay. */
     fun clearCaches() = runBusy {
         cachedSongs.clear().join()
+        withContext(Dispatchers.IO) { com.reosha.player.discord.CanvasGifStore.clear(context) }
         SingletonImageLoader.get(context).let { loader ->
             loader.memoryCache?.clear()
             withContext(Dispatchers.IO) { loader.diskCache?.clear() }
@@ -157,7 +158,7 @@ class StorageViewModel @Inject constructor(
         PlaceChoice(StoragePlaces.places(context), StoragePlaces.placeOf(context, kind), mover.bytesToMove(kind))
     }
 
-    // a folder from the folder picker as the place reosha would save into, or null when it isn't on the phone or a card
+    // a folder from the folder picker as the place mochy would save into, or null when it isn't on the phone or a card
     suspend fun pickedFolder(tree: android.net.Uri): StoragePlace? = withContext(Dispatchers.IO) {
         StoragePlaces.folderFromTree(context, tree)?.let { StoragePlaces.folderPlace(context, StoragePlaces.rootForPicked(it)) }
     }
@@ -179,6 +180,9 @@ class StorageViewModel @Inject constructor(
     fun export(tree: android.net.Uri, choice: ExportChoice) = exporter.start(tree, choice)
 
     fun exportToFolder(root: File, choice: ExportChoice) = exporter.startToFolder(root, choice)
+
+    /** writes the downloads out into the picked folder, then they play from there on the local tab and their downloads go */
+    fun moveToLocal(tree: android.net.Uri, choice: ExportChoice) = exporter.startMove(tree, choice)
 
     fun clearExport() = exporter.clear()
 
@@ -204,7 +208,9 @@ class StorageViewModel @Inject constructor(
 
         val songCache = sizeOf(songCacheDir)
         val downloadedSongs = sizeOf(downloadDir)
-        val cache = songCache + sizeOf(context.cacheDir) + sizeOf(context.codeCacheDir)
+        // covers sit outside the cache folder now, so the cache line still counts them and "clear caches" still matches it
+        val covers = SingletonImageLoader.get(context).diskCache?.size ?: 0L
+        val cache = songCache + covers + sizeOf(context.cacheDir) + sizeOf(context.codeCacheDir)
         val downloads = downloadedSongs
         val db = sizeOf(databases)
         val localCovers = com.reosha.player.importer.LocalArtwork.sizeOnDisk(context)
@@ -220,7 +226,7 @@ class StorageViewModel @Inject constructor(
             isPhone = true,
             total = stat.totalBytes,
             free = stat.availableBytes,
-            reosha = total - onCards.sumOf { it.second },
+            mochy = total - onCards.sumOf { it.second },
         )
         // a card holding both downloads and the cache gets one card on the page, not two
         val cards = StoredKind.entries
@@ -233,7 +239,7 @@ class StorageViewModel @Inject constructor(
                     isPhone = false,
                     total = place.total,
                     free = place.free,
-                    reosha = onCards.filter { (dir, _) -> dir.parentFile == place.root }.sumOf { it.second },
+                    mochy = onCards.filter { (dir, _) -> dir.parentFile == place.root }.sumOf { it.second },
                 )
             }
         return StorageUsage(

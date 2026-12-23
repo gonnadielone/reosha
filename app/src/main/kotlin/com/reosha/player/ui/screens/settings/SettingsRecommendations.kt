@@ -5,6 +5,7 @@ package com.reosha.player.ui.screens.settings
 import android.content.Context
 import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DataSaverOn
@@ -49,6 +48,7 @@ import com.reosha.player.constants.BlurQualityKey
 import com.reosha.player.constants.CanvasThumbnailAnimationKey
 import com.reosha.player.constants.CrossmixMode
 import com.reosha.player.constants.DataSaverKey
+import com.reosha.player.constants.DiscordAccessTokenKey
 import com.reosha.player.constants.FloatingLyricsKey
 import com.reosha.player.constants.HomeStyleKey
 import com.reosha.player.constants.LarpModeKey
@@ -69,8 +69,11 @@ import com.reosha.player.scrobble.ScrobbleSite
 import com.reosha.player.ui.component.SettingsHighlight
 import com.reosha.player.ui.screens.devices.DeviceIntegrationRoute
 import com.reosha.player.ui.screens.settings.importsync.ImportSyncRoute
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordRoute
 import com.reosha.player.ui.screens.settings.integrations.scrobbleServiceRoute
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.InterFontFamily
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.PreferencesCache
 import com.reosha.player.utils.dataStore
 import dagger.hilt.android.EntryPointAccessors
@@ -264,6 +267,15 @@ private val RecommendedOptions = listOf(
         highlight = "Gesture",
         applies = untouched(SwipeRightActionKey, SwipeLeftActionKey),
     ),
+    // launcher icons only switch on android 8+, the customize page hides the card below that
+    RecommendedSetting(
+        titleRes = R.string.settings_rec_app_icon,
+        pageRes = R.string.settings_customisation_category,
+        route = "customisation_settings",
+        icon = { painterResource(R.drawable.grid_view) },
+        highlight = "Icons",
+        applies = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.O },
+    ),
 
     // other apps and devices
     RecommendedSetting(
@@ -276,6 +288,13 @@ private val RecommendedOptions = listOf(
                 it.prefs[LibreFmSessionKey].isNullOrEmpty() &&
                 it.prefs[ListenBrainzTokenKey].isNullOrEmpty()
         },
+    ),
+    RecommendedSetting(
+        titleRes = R.string.settings_rec_discord,
+        pageRes = R.string.integrations,
+        route = DiscordRoute,
+        icon = { painterResource(R.drawable.discord) },
+        applies = { it.prefs[DiscordAccessTokenKey].isNullOrEmpty() },
     ),
     RecommendedSetting(
         titleRes = R.string.settings_rec_import,
@@ -291,11 +310,26 @@ private val RecommendedOptions = listOf(
     ),
 )
 
+// last picked recommendations kept in memory so returning to settings renders immediately while the fresh check runs off main
+@Volatile
+private var cachedRecommendations: List<RecommendedSetting> = emptyList()
+
 // the tips that still apply, timely ones first, never two for the same page so the card stays varied
 internal fun pickRecommendations(context: Context, count: Int = 2): List<RecommendedSetting> {
     val state = RecommendationState.read(context)
     val (timely, rest) = RecommendedOptions.filter { it.applies(state) }.partition { it.timely(state) }
-    return (timely.shuffled() + rest.shuffled()).distinctBy { it.route }.take(count)
+    return (timely.shuffled() + rest.shuffled()).distinctBy { it.route }.take(count).also { cachedRecommendations = it }
+}
+
+// reads audio outputs and metered network off the main thread so opening settings never stalls on system binder ipc
+@Composable
+internal fun rememberRecommendations(context: Context, count: Int = 2): List<RecommendedSetting> {
+    val state = androidx.compose.runtime.produceState(initialValue = cachedRecommendations, key1 = context, key2 = count) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            pickRecommendations(context, count)
+        }
+    }
+    return state.value
 }
 
 @Composable

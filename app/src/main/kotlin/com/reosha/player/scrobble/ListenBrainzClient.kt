@@ -124,13 +124,14 @@ internal class ListenBrainzClient(
     companion object {
         const val DEFAULT_API_ROOT = "https://api.listenbrainz.org"
         const val MAX_BATCH = 100
-        private const val USER_AGENT = "Reosha"
+        private const val USER_AGENT = "Mochy"
         private const val MAX_DURATION_MS = 2_073_600_000L
 
         private val json = Json { ignoreUnknownKeys = true }
 
         private val sharedClient by lazy {
             HttpClient(OkHttp) {
+                engine { preconfigured = com.reosha.player.utils.AppProxy.sharedClient }
                 install(HttpTimeout) {
                     connectTimeoutMillis = 15_000
                     requestTimeoutMillis = 30_000
@@ -170,8 +171,8 @@ internal class ListenBrainzClient(
             put("track_name", track.track)
             track.album?.takeIf { it.isNotBlank() }?.let { put("release_name", it) }
             putJsonObject("additional_info") {
-                put("media_player", "Reosha")
-                put("submission_client", "Reosha")
+                put("media_player", "Mochy")
+                put("submission_client", "Mochy")
                 val durationMs = track.durationSeconds?.takeIf { it > 0 }?.toLong()?.times(1000L)
                 if (durationMs != null && durationMs <= MAX_DURATION_MS) {
                     put("duration_ms", durationMs)

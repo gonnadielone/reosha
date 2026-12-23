@@ -15,15 +15,14 @@ internal object TvRoutes {
     const val Search = "tv_search"
     const val Library = "tv_library"
     const val Phone = "tv_phone"
-    const val Reosha = "tv_reosha"
+    const val Mochy = "tv_mochy"
     const val Recap = "tv_recap"
     const val Browse = "tv_browse"
     const val Songs = "tv_songs"
     const val Grid = "tv_grid"
 }
 
-// the tv's own pages; album, artist and playlist take the phone's route names so links from the player land here.
-// every destination hands its own slot of the nav transition down, so a card on one page can grow into another
+// the tv's own pages, album, artist and playlist take the phone's route names so links from the player land here, and every destination hands its own slot of the nav transition down so a card on one page can grow into another
 internal fun NavGraphBuilder.tvGraph(profile: TvProfile) {
     composable(TvRoutes.Home) { CompositionLocalProvider(LocalNavAnimatedContentScope provides this) { TvHomeScreen(profile) } }
     composable(
@@ -32,7 +31,7 @@ internal fun NavGraphBuilder.tvGraph(profile: TvProfile) {
     ) { CompositionLocalProvider(LocalNavAnimatedContentScope provides this) { TvSearchScreen() } }
     composable(TvRoutes.Library) { CompositionLocalProvider(LocalNavAnimatedContentScope provides this) { TvLibraryScreen() } }
     composable(TvRoutes.Phone) { TvPhoneScreen(profile) }
-    composable(TvRoutes.Reosha) { TvReoshaScreen(profile) }
+    composable(TvRoutes.Mochy) { TvMochyScreen(profile) }
     composable(TvRoutes.Recap) { TvRecapScreen() }
     composable(
         "${TvRoutes.Browse}/{browseId}?params={params}",

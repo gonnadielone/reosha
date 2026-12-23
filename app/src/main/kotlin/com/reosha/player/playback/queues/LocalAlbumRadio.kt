@@ -3,8 +3,8 @@
 package com.reosha.player.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.music.innertube.YouTube
-import com.music.innertube.models.WatchEndpoint
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.WatchEndpoint
 import com.reosha.player.db.entities.AlbumWithSongs
 import com.reosha.player.extensions.toMediaItem
 import com.reosha.player.models.MediaMetadata
@@ -39,15 +39,15 @@ class LocalAlbumRadio(
 
     override suspend fun nextPage(): List<MediaItem> = withContext(IO) {
         if (!firstTimeLoaded) {
-            playlistId = YouTube.album(albumWithSongs.album.id).getOrThrow().album.playlistId
-            val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
+            playlistId = CatalogBackend.album(albumWithSongs.album.id).getOrThrow().album.playlistId
+            val nextResult = CatalogBackend.next(endpoint, continuation).getOrThrow()
             continuation = nextResult.continuation
             firstTimeLoaded = true
             return@withContext nextResult.items
                 .drop(albumWithSongs.songs.size)
                 .map { it.toMediaItem() }
         }
-        val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
+        val nextResult = CatalogBackend.next(endpoint, continuation).getOrThrow()
         continuation = nextResult.continuation
         nextResult.items.map { it.toMediaItem() }
     }

@@ -2,6 +2,7 @@
 
 package com.reosha.player.ui.component
 
+import com.reosha.player.models.toMediaMetadata
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -32,8 +33,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,7 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -80,11 +79,11 @@ import androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
 import androidx.media3.exoplayer.offline.Download.STATE_QUEUED
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.CatalogItem
 import com.reosha.player.LocalDatabase
 import com.reosha.player.LocalDownloadUtil
 import com.reosha.player.LocalPlayerConnection
@@ -102,6 +101,9 @@ import com.reosha.player.db.entities.Playlist
 import com.reosha.player.db.entities.Song
 import com.reosha.player.extensions.toMediaItem
 import com.reosha.player.models.MediaMetadata
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
+import com.reosha.player.ui.theme.squarable
 import com.reosha.player.ui.utils.resize
 import com.reosha.player.utils.joinByBullet
 import com.reosha.player.utils.makeTimeString
@@ -114,8 +116,8 @@ import kotlinx.coroutines.launch
 const val ActiveBoxAlpha = 0.6f
 
 val DefaultListContentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)
-private val ListThumbnailShape = RoundedCornerShape(ThumbnailCornerRadius)
-private val GridThumbnailShape = RoundedCornerShape(com.reosha.player.constants.GridThumbnailCornerRadius)
+private val ListThumbnailShape by squarable { RoundedCornerShape(ThumbnailCornerRadius) }
+private val GridThumbnailShape by squarable { RoundedCornerShape(com.reosha.player.constants.GridThumbnailCornerRadius) }
 private val PlaylistQuadAlignments = listOf(
     Alignment.TopStart,
     Alignment.TopEnd,
@@ -123,7 +125,7 @@ private val PlaylistQuadAlignments = listOf(
     Alignment.BottomEnd,
 )
 
-// caps decode size for both online urls and local file/content covers so fast scrolling never decodes full-res art
+// caps decode size for both online urls and local file covers so scrolling never decodes full-res art
 @Composable
 private fun rememberThumbnailRequest(url: String?, sizePx: Int): Any? {
     if (url == null) return null
@@ -144,10 +146,10 @@ private fun DownloadBadge(songId: String, downloadState: Int?) {
         Icon.Download(downloadState)
     } else {
         val downloadUtil = LocalDownloadUtil.current
-        val download by remember(downloadUtil, songId) {
-            downloadUtil.getDownload(songId)
-        }.collectAsState(initial = null)
-        Icon.Download(download?.state)
+        val state by remember(downloadUtil, songId) {
+            derivedStateOf { downloadUtil.downloadStates[songId] }
+        }
+        Icon.Download(state)
     }
 }
 
@@ -159,11 +161,12 @@ fun currentGridThumbnailHeight(): Dp {
 
 val LocalGridItemPadding = compositionLocalOf { 12.dp }
 
+// non-inline so compose can skip unchanged list rows during scrolling and playback updates
 @Composable
-inline fun ListItem(
+fun ListItem(
     modifier: Modifier = Modifier,
     title: String,
-    noinline subtitle: (@Composable RowScope.() -> Unit)? = null,
+    subtitle: (@Composable RowScope.() -> Unit)? = null,
     thumbnailContent: @Composable () -> Unit,
     trailingContent: @Composable RowScope.() -> Unit = {},
     isSelected: Boolean? = false,
@@ -325,7 +328,7 @@ fun GridItem(
     title: @Composable () -> Unit,
     subtitle: @Composable () -> Unit,
     badges: @Composable RowScope.() -> Unit = {},
-    thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
+    thumbnailContent: @Composable BoxScope.() -> Unit,
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) {
@@ -342,7 +345,8 @@ fun GridItem(
                 .width(gridHeight * thumbnailRatio)
         }
     ) {
-        BoxWithConstraints(
+        // plain box avoids paying a subcompose layout pass on every grid card during scrolling
+        Box(
             contentAlignment = Alignment.Center,
             modifier = if (fillMaxWidth) {
                 Modifier.fillMaxWidth()
@@ -372,7 +376,7 @@ fun GridItem(
     title: String,
     subtitle: String,
     badges: @Composable RowScope.() -> Unit = {},
-    thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
+    thumbnailContent: @Composable BoxScope.() -> Unit,
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) = GridItem(
@@ -397,6 +401,7 @@ fun GridItem(
             overflow = TextOverflow.Ellipsis,
         )
     },
+    badges = badges,
     thumbnailContent = thumbnailContent,
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth
@@ -442,6 +447,7 @@ fun SongListItem(
             makeTimeString(song.song.duration * 1000L)
         )
     }
+    val pick = modifier.selectableSong(song.id) { song.toMediaMetadata() }
     val content: @Composable (Modifier) -> Unit = { rowModifier ->
         ListItem(
             title = song.song.title,
@@ -473,14 +479,14 @@ fun SongListItem(
     if (isSwipeable) {
         // the caller's modifier (its click handler, its item animation) goes on the row's root
         SongSwipeBox(
-            modifier = modifier.fillMaxWidth(),
+            modifier = pick.fillMaxWidth(),
             library = { librarySwipeAction(song.song) },
             queue = { queueSwipeAction { song.toMediaItem() } },
         ) {
             content(Modifier)
         }
     } else {
-        content(modifier)
+        content(pick)
     }
 }
 
@@ -549,7 +555,7 @@ fun SongGridItem(
         }
     },
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = modifier.selectableSong(song.id, true) { song.toMediaMetadata() }
 )
 
 @Composable
@@ -578,7 +584,7 @@ fun ArtistListItem(
         AsyncImage(
             model = rememberThumbnailRequest(artist.artist.thumbnailUrl, 256),
             contentDescription = null,
-            modifier = Modifier
+            modifier = Modifier.lookCover()
                 .size(ListThumbnailSize)
                 .clip(CircleShape),
         )
@@ -607,7 +613,7 @@ fun ArtistGridItem(
             model = artist.artist.thumbnailUrl?.resize(544, 544),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier
+            modifier = Modifier.lookCover()
                 .fillMaxSize()
                 .clip(CircleShape)
         )
@@ -778,7 +784,7 @@ fun PlaylistListItem(
         }
     },
     trailingContent = trailingContent,
-    modifier = modifier,
+    modifier = modifier.playlistDrop(playlist),
     shape = shape,
     backgroundColor = backgroundColor
 )
@@ -836,45 +842,46 @@ fun PlaylistGridItem(
     },
     badges = badges,
     thumbnailContent = {
-        val width = maxWidth
-        if (playlist.playlist.name == stringResource(R.string.liked)) {
-            LikedSongsThumbnail(size = width, modifier = Modifier.homeSharedElement(sharedElementKey, ThumbnailCornerRadius))
-        } else {
-            PlaylistThumbnail(
-                thumbnails = playlist.thumbnails,
-                size = width,
-                modifier = Modifier.homeSharedElement(
-                    sharedElementKey,
-                    com.reosha.player.constants.GridThumbnailCornerRadius,
-                    coverUrl = playlist.thumbnails.firstOrNull(),
-                ),
-                placeHolder = {
-                val painter = when (playlist.playlist.name) {
-                    stringResource(R.string.liked) -> R.drawable.favorite_border
-                    stringResource(R.string.offline) -> R.drawable.offline
-                    stringResource(R.string.cached_playlist) -> R.drawable.cached
-
-                    stringResource(R.string.uploaded_playlist) -> R.drawable.backup
-                    else -> if (autoPlaylist) R.drawable.trending_up else R.drawable.queue_music
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        painter = painterResource(painter),
-                        contentDescription = null,
-                        tint = LocalContentColor.current.copy(alpha = 0.8f),
-                        modifier = Modifier.size(width / 2)
-                    )
-                }
-            },
-            shape = RoundedCornerShape(com.reosha.player.constants.GridThumbnailCornerRadius)
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val width = maxWidth
+            if (playlist.playlist.name == stringResource(R.string.liked)) {
+                LikedSongsThumbnail(size = width, modifier = Modifier.homeSharedElement(sharedElementKey, ThumbnailCornerRadius))
+            } else {
+                PlaylistThumbnail(
+                    thumbnails = playlist.thumbnails,
+                    size = width,
+                    modifier = Modifier.homeSharedElement(
+                        sharedElementKey,
+                        com.reosha.player.constants.GridThumbnailCornerRadius,
+                        coverUrl = playlist.thumbnails.firstOrNull(),
+                    ),
+                    placeHolder = {
+                        val painter = when (playlist.playlist.name) {
+                            stringResource(R.string.liked) -> R.drawable.favorite_border
+                            stringResource(R.string.offline) -> R.drawable.offline
+                            stringResource(R.string.cached_playlist) -> R.drawable.cached
+                            stringResource(R.string.uploaded_playlist) -> R.drawable.backup
+                            else -> if (autoPlaylist) R.drawable.trending_up else R.drawable.queue_music
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                painter = painterResource(painter),
+                                contentDescription = null,
+                                tint = LocalContentColor.current.copy(alpha = 0.8f),
+                                modifier = Modifier.size(width / 2)
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(com.reosha.player.constants.GridThumbnailCornerRadius)
+                )
+            }
         }
     },
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = modifier.playlistDrop(playlist)
 )
 
 @Composable
@@ -921,7 +928,7 @@ fun MediaMetadataListItem(
             )
         },
         trailingContent = trailingContent,
-        modifier = modifier,
+        modifier = modifier.selectableSong(mediaMetadata.id) { mediaMetadata },
         isActive = isActive,
         shape = shape
     )
@@ -930,7 +937,7 @@ fun MediaMetadataListItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YouTubeListItem(
-    item: YTItem,
+    item: CatalogItem,
     modifier: Modifier = Modifier,
     albumIndex: Int? = null,
     isSelected: Boolean = false,
@@ -949,6 +956,7 @@ fun YouTubeListItem(
     drawHighlight: Boolean = true,
     backgroundColor: Color = Color.Unspecified,
 ) {
+    val pick = if (item is SongItem) modifier.selectableSong(item.id) { item.toMediaMetadata() } else modifier
     val content: @Composable (Modifier) -> Unit = { rowModifier ->
         ListItem(
             title = item.title,
@@ -984,20 +992,20 @@ fun YouTubeListItem(
 
     if (item is SongItem && isSwipeable) {
         SongSwipeBox(
-            modifier = modifier.fillMaxWidth(),
+            modifier = pick.fillMaxWidth(),
             library = { librarySwipeAction(item) },
             queue = { queueSwipeAction { item.copy(thumbnail = item.thumbnail.resize(544, 544)).toMediaItem() } },
         ) {
             content(Modifier)
         }
     } else {
-        content(modifier)
+        content(pick)
     }
 }
 
 @Composable
 fun YouTubeGridItem(
-    item: YTItem,
+    item: CatalogItem,
     modifier: Modifier = Modifier,
     coroutineScope: CoroutineScope? = null,
     isLiked: Boolean? = null,
@@ -1058,7 +1066,7 @@ fun YouTubeGridItem(
     },
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = if (item is SongItem) modifier.selectableSong(item.id, true) { item.toMediaMetadata() } else modifier
 )
 
 @Composable
@@ -1187,7 +1195,7 @@ fun ItemThumbnail(
                 model = rememberThumbnailRequest(thumbnailUrl, imageSizePx),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.lookCover().fillMaxSize()
             )
         }
 
@@ -1253,7 +1261,7 @@ fun LocalThumbnail(
             model = rememberThumbnailRequest(thumbnailUrl, imageSizePx),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.lookCover().fillMaxSize()
         )
 
         AnimatedVisibility(
@@ -1358,7 +1366,7 @@ fun PlaylistThumbnail(
             contentScale = ContentScale.Crop,
             placeholder = painterResource(R.drawable.queue_music),
             error = painterResource(R.drawable.queue_music),
-            modifier = modifier
+            modifier = modifier.lookCover()
                 .size(size)
                 .clip(shape)
         )
@@ -1374,7 +1382,7 @@ fun PlaylistThumbnail(
                     contentScale = ContentScale.Crop,
                     placeholder = painterResource(R.drawable.queue_music),
                     error = painterResource(R.drawable.queue_music),
-                    modifier = Modifier
+                    modifier = Modifier.lookCover()
                         .align(alignment)
                         .size(size / 2)
                 )

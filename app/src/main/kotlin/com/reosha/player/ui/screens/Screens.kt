@@ -24,7 +24,7 @@ sealed class Screens(
     object Search : Screens(
         titleId = R.string.search,
         iconIdInactive = R.raw.search,
-        iconIdActive = R.raw.search_filled,
+        iconIdActive = R.raw.search,
         route = "search_input"
     )
 
@@ -37,8 +37,8 @@ sealed class Screens(
 
     object Settings : Screens(
         titleId = R.string.settings,
-        iconIdInactive = R.drawable.ic_reosha_symbol,
-        iconIdActive = R.drawable.ic_reosha_symbol,
+        iconIdInactive = R.drawable.nav_mochy_outline,
+        iconIdActive = R.drawable.nav_mochy_filled,
         route = "settings"
     )
 

@@ -21,11 +21,7 @@ import com.reosha.player.viewmodels.LibraryHomeViewModel
 import com.reosha.player.viewmodels.LibraryImportedViewModel
 import com.reosha.player.viewmodels.LibraryShelfKind
 
-/**
- * The library's albums, or with a [shelf] the Local or Cached tab's: only the albums one of that
- * tab's songs is from. Those can include an imported file's album, which is only a tag and has no
- * page - opening one plays its songs instead. With a [source], the albums one service's songs come from.
- */
+// the library's albums or with a shelf the local or cached tab's, only the albums one of that tab's sogns is from, which can include an imported file's album that's only a tag with no page so opening one plays its songs instead, and with a source the albums one service's songs come from
 @Composable
 fun LibraryAlbumsScreen(
     navController: NavController,
@@ -92,6 +88,7 @@ private fun ShelfAlbumsScreen(
     // with the lifecycle: the Cached shelf looks at the cache every couple of seconds while watched
     val albums by viewModel.shelf(shelf).albums.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current ?: return
+    val shelfLabel = stringResource(shelf.labelRes)
 
     val entries = remember(albums) {
         albums.map {
@@ -109,7 +106,7 @@ private fun ShelfAlbumsScreen(
         val songs = albums.flatMap { it.songs }
         if (songs.isEmpty()) return
         val ordered = if (shuffle) songs.shuffled() else songs
-        playerConnection.playQueue(ListQueue(title = shelf.label, items = ordered.map { it.toMediaItem() }))
+        playerConnection.playQueue(ListQueue(title = shelfLabel, items = ordered.map { it.toMediaItem() }))
     }
 
     LibraryGridScreen(
@@ -118,6 +115,7 @@ private fun ShelfAlbumsScreen(
             when (shelf) {
                 LibraryShelfKind.Local -> R.string.lib_albums_local_subtitle
                 LibraryShelfKind.Cached -> R.string.lib_albums_cached_subtitle
+                LibraryShelfKind.Downloaded -> R.string.lib_albums_downloaded_subtitle
             },
         ),
         searchPlaceholder = stringResource(R.string.library_albums_search),
@@ -132,8 +130,7 @@ private fun ShelfAlbumsScreen(
                 )
             }
         },
-        // Every album here has its songs on hand, so these play them all for real: album by
-        // album, or every album's songs here shuffled together.
+        // every album here has its songs on hand so these play them all for real, album by album or every album's songs here shuffled together
         onPlay = { playAll(shuffle = false) },
         onShuffle = { playAll(shuffle = true) },
         modifier = modifier,

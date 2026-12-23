@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +66,7 @@ import com.reosha.player.ui.screens.audiolab.trackOnScreen
 import com.reosha.player.ui.theme.AppFonts
 import com.reosha.player.ui.theme.BundledBbhBartle
 import com.reosha.player.ui.theme.BundledInter
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.FontRole
 import com.reosha.player.ui.theme.RoleFontConfig
 import com.reosha.player.ui.utils.AppMotion

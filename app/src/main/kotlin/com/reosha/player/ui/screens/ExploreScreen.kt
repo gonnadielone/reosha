@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,8 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint
 import com.reosha.player.LocalPlayerAwareWindowInsets
 import com.reosha.player.LocalPlayerConnection
 import com.reosha.player.R
@@ -73,6 +72,7 @@ import com.reosha.player.ui.component.shimmer.ShimmerHost
 import com.reosha.player.ui.component.shimmer.TextPlaceholder
 import com.reosha.player.ui.menu.YouTubeAlbumMenu
 import com.reosha.player.ui.menu.YouTubeSongMenu
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.SnapLayoutInfoProvider
 import com.reosha.player.utils.listItemShape
 import com.reosha.player.viewmodels.ChartsViewModel

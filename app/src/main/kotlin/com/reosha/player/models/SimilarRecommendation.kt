@@ -2,10 +2,10 @@
 
 package com.reosha.player.models
 
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.CatalogItem
 import com.reosha.player.db.entities.LocalItem
 
 data class SimilarRecommendation(
     val title: LocalItem,
-    val items: List<YTItem>,
+    val items: List<CatalogItem>,
 )

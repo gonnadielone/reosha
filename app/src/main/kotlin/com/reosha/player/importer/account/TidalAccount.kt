@@ -2,7 +2,9 @@
 
 package com.reosha.player.importer.account
 
+import android.content.Context
 import android.util.Base64
+import com.reosha.player.R
 import com.reosha.player.importer.ImportedTrack
 import com.reosha.player.importer.array
 import com.reosha.player.importer.dateMs
@@ -18,24 +20,39 @@ private const val LIKED_ID = "tidal:favorites"
 
 /** The web player's token, plus the user id and country every library call needs. */
 object TidalConnector : AccountConnector {
-    override suspend fun connect(credentials: CapturedCredentials): AccountLibrary? {
+    private val FallbackCountries = listOf("US", "GB", "DE", "NO")
+
+    override suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary? {
         for (token in credentials.untriedBearers("tidal.com")) {
             val auth = mapOf("Authorization" to "Bearer $token")
             val response = AccountHttp.get("$API/sessions", auth, SERVICE)
             when (response.status) {
                 200 -> {
                     val session = AccountHttp.parse(response.body)
-                    val userId = session?.idString("userId")
-                    val country = session?.string("countryCode")
-                    if (userId != null && country != null) return TidalLibrary(auth, userId, country)
+                    val userId = session?.idString("userId") ?: jwtUser(token)?.first
+                    val country = session?.string("countryCode") ?: jwtUser(token)?.second ?: probeCountry(auth, userId)
+                    if (userId != null && country != null) {
+                        return TidalLibrary(auth, userId, country, context, fetchAccountName(auth, userId, country))
+                    }
                     credentials.markTried(token)
                 }
                 429 -> throw AccountRetryLater(response.retryAfterSeconds?.coerceIn(2, 30) ?: 5)
                 else -> {
-                    // some tokens are refused by /sessions but carry the user in the token itself
-                    jwtUser(token)?.let { (userId, country) ->
-                        val probe = AccountHttp.get("$API/users/$userId/playlists?limit=1&countryCode=$country", auth, SERVICE)
-                        if (probe.status == 200) return TidalLibrary(auth, userId, country)
+                    // some tokens are refused by /sessions but carry the user in the token itself or respond on /users/me
+                    var (userId, jwtCountry) = jwtUser(token) ?: (null to null)
+                    if (userId == null) {
+                        val me = runCatching { AccountHttp.get("$API/users/me", auth, SERVICE) }.getOrNull()
+                        if (me?.status == 200) {
+                            val obj = AccountHttp.parse(me.body)
+                            userId = obj?.idString("id") ?: obj?.idString("userId")
+                            jwtCountry = obj?.string("countryCode") ?: jwtCountry
+                        }
+                    }
+                    if (userId != null) {
+                        val country = jwtCountry?.takeIf { probeValid(auth, userId, it) } ?: probeCountry(auth, userId)
+                        if (country != null) {
+                            return TidalLibrary(auth, userId, country, context, fetchAccountName(auth, userId, country))
+                        }
                     }
                     credentials.markTried(token)
                 }
@@ -44,12 +61,40 @@ object TidalConnector : AccountConnector {
         return null
     }
 
-    private fun jwtUser(token: String): Pair<String, String>? = runCatching {
+    private suspend fun probeValid(auth: Map<String, String>, userId: String, country: String): Boolean {
+        val probe = runCatching {
+            AccountHttp.get("$API/users/$userId/playlists?limit=1&countryCode=$country", auth, SERVICE)
+        }.getOrNull()
+        return probe?.status == 200
+    }
+
+    private suspend fun probeCountry(auth: Map<String, String>, userId: String?): String? {
+        if (userId == null) return null
+        for (country in FallbackCountries) {
+            if (probeValid(auth, userId, country)) return country
+        }
+        return null
+    }
+
+    private suspend fun fetchAccountName(auth: Map<String, String>, userId: String, country: String): String? {
+        val res = runCatching {
+            AccountHttp.get("$API/users/$userId?countryCode=$country", auth, SERVICE)
+        }.getOrNull() ?: return null
+        if (res.status != 200) return null
+        val obj = AccountHttp.parse(res.body) ?: return null
+        val first = obj.string("firstName")?.takeIf { it.isNotBlank() }
+        val last = obj.string("lastName")?.takeIf { it.isNotBlank() }
+        return listOfNotNull(first, last).joinToString(" ").ifBlank {
+            obj.string("username")?.takeIf { it.isNotBlank() } ?: obj.string("nickname")?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun jwtUser(token: String): Pair<String, String?>? = runCatching {
         val payload = token.split('.').getOrNull(1) ?: return null
         val claims = AccountHttp.parse(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)))
             ?: return null
-        val userId = claims.idString("uid") ?: return null
-        val country = claims.string("cc") ?: return null
+        val userId = claims.idString("uid") ?: claims.idString("sub") ?: return null
+        val country = claims.string("cc")
         userId to country
     }.getOrNull()
 }
@@ -58,20 +103,29 @@ private class TidalLibrary(
     private val headers: Map<String, String>,
     private val userId: String,
     private val country: String,
+    private val context: Context,
+    override val accountName: String? = null,
 ) : AccountLibrary {
-    override val accountName: String? = null
 
     override suspend fun playlists(): List<RemotePlaylist> {
         val likedTotal = AccountHttp.getJson("$API/users/$userId/favorites/tracks?limit=1&countryCode=$country", headers, SERVICE)
             ?.long("totalNumberOfItems")?.toInt()
-        val result = mutableListOf(RemotePlaylist(LIKED_ID, "My Tracks", likedTotal, subtitle = "Your favorite tracks", isLiked = true))
+        val result = mutableListOf(
+            RemotePlaylist(
+                LIKED_ID,
+                context.getString(R.string.msg_tidal_my_tracks),
+                likedTotal,
+                subtitle = context.getString(R.string.msg_tidal_favorite_tracks),
+                isLiked = true,
+            ),
+        )
         val seen = HashSet<String>()
 
         forEachPage("$API/users/$userId/playlists?countryCode=$country", pageSize = 50) { item ->
             item.toPlaylist(subtitle = null)?.takeIf { seen.add(it.id) }?.let { result += it }
         }
         forEachPage("$API/users/$userId/favorites/playlists?countryCode=$country", pageSize = 50) { entry ->
-            entry["item"].obj()?.toPlaylist(subtitle = "Saved playlist")?.takeIf { seen.add(it.id) }?.let { result += it }
+            entry["item"].obj()?.toPlaylist(subtitle = context.getString(R.string.msg_tidal_saved_playlist))?.takeIf { seen.add(it.id) }?.let { result += it }
         }
         return result
     }
@@ -95,6 +149,8 @@ private class TidalLibrary(
                 durationMs = track.long("duration")?.times(1000),
                 // favorites say when they were added; playlist entries don't
                 addedAtMs = dateMs(entry.string("created")),
+                sourceId = track.idString("id")?.let { "tidal:track:$it" },
+                isrc = track.string("isrc"),
             )
         }
         return tracks
@@ -107,7 +163,7 @@ private class TidalLibrary(
             ?: string("image")?.let { "https://resources.tidal.com/images/${it.replace('-', '/')}/750x500.jpg" }
         return RemotePlaylist(
             id = id,
-            name = string("title") ?: "Untitled playlist",
+            name = string("title") ?: context.getString(R.string.msg_untitled_playlist),
             trackCount = long("numberOfTracks")?.toInt(),
             subtitle = subtitle,
             coverUrl = cover,

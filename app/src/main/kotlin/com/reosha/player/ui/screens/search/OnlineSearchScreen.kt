@@ -53,10 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.LocalDatabase
 import com.reosha.player.LocalPlayerAwareWindowInsets
 import com.reosha.player.LocalPlayerConnection
@@ -71,7 +71,7 @@ import com.reosha.player.utils.getGroupedShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import com.music.innertube.utils.YouTubeUrlParser
+import com.reosha.player.module.catalog.MediaUrlParser
 import com.reosha.player.ui.menu.YouTubeAlbumMenu
 import com.reosha.player.ui.menu.YouTubeArtistMenu
 import com.reosha.player.ui.menu.YouTubePlaylistMenu
@@ -80,7 +80,7 @@ import com.reosha.player.viewmodels.OnlineSearchSuggestionViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -92,6 +92,7 @@ fun OnlineSearchScreen(
     onDismiss: () -> Unit,
     pureBlack: Boolean,
     viewModel: OnlineSearchSuggestionViewModel = hiltViewModel(),
+    peopleViewModel: com.reosha.player.viewmodels.PeopleSearchViewModel = hiltViewModel(),
 ) {
     val database = LocalDatabase.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -106,14 +107,18 @@ fun OnlineSearchScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val viewState by viewModel.viewState.collectAsState()
+    // people on mochy, only once signed in to socials
+    val people by peopleViewModel.people.collectAsState()
+    LaunchedEffect(query) { peopleViewModel.query.value = query }
     val context = androidx.compose.ui.platform.LocalContext.current
     val recentSearches by remember { RecentSearches.items(context) }.collectAsState()
 
     val lazyListState = rememberLazyListState()
 
+    // only hide the keyboard when the user actually scrolls, not when suggestions arrive and shift the list
     LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
-            .drop(1)
+        snapshotFlow { lazyListState.isScrollInProgress }
+            .filter { it }
             .collect {
                 keyboardController?.hide()
             }
@@ -121,7 +126,7 @@ fun OnlineSearchScreen(
 
     LaunchedEffect(query) {
         snapshotFlow { query }.collectLatest {
-            if (YouTubeUrlParser.isYouTubeUrl(it)) {
+            if (MediaUrlParser.isRecognizedUrl(it)) {
                 viewModel.query.value = it
             } else {
                 kotlinx.coroutines.delay(300L)
@@ -228,6 +233,39 @@ fun OnlineSearchScreen(
 
         if (viewState.suggestions.isNotEmpty()) {
             item(key = "suggestions_bottom_spacer") {
+                Spacer(modifier = Modifier.height(16.dp).animateItem())
+            }
+        }
+
+        if (people.isNotEmpty()) {
+            item(key = "people_header") {
+                Text(
+                    text = stringResource(R.string.social_people),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp).animateItem()
+                )
+            }
+        }
+
+        items(people, key = { "person_${it.id}" }, contentType = { "person" }) { person ->
+            com.reosha.player.ui.screens.social.PersonRow(
+                person = person,
+                isMe = false,
+                onOpen = {
+                    onDismiss()
+                    navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
+                },
+                onFollow = { peopleViewModel.toggleFollow(person) },
+                modifier = Modifier.animateItem(),
+                textColor = MaterialTheme.colorScheme.onSurface,
+                softColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (people.isNotEmpty()) {
+            item(key = "people_bottom_spacer") {
                 Spacer(modifier = Modifier.height(16.dp).animateItem())
             }
         }

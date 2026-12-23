@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.toColorInt
 import com.reosha.player.R
 import com.reosha.player.utils.isMiui
+import com.reosha.player.utils.requestPromotedOngoing
 
 object DownloadNotificationManager {
     private lateinit var notificationManager: NotificationManager
@@ -63,7 +64,7 @@ object DownloadNotificationManager {
         val file = java.io.File(filePath)
         if (!com.reosha.player.core.updater.ApkVerifier.verifyUpdateApk(appContext, file)) {
             runCatching { file.delete() }
-            showDownloadFailed(version, "Update APK signature verification failed")
+            showDownloadFailed(version, appContext.getString(R.string.s3_update_apk_signature_failed))
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
@@ -97,14 +98,14 @@ object DownloadNotificationManager {
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
     private fun showDownloadStartingModern(version: String, fileSize: String) {
         val builder = Notification.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.reosha_notification)
+            .setSmallIcon(R.drawable.mochy_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_file_size, version, fileSize))
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setWhen(System.currentTimeMillis())
-            .setRequestPromotedOngoing(true)
+            .requestPromotedOngoing(true)
             .setShortCriticalText(appContext.getString(R.string.starting))
         setProgressBar(builder, 0)
 
@@ -114,14 +115,14 @@ object DownloadNotificationManager {
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
     private fun updateDownloadProgressModern(progress: Int, version: String) {
         val builder = Notification.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.reosha_notification)
+            .setSmallIcon(R.drawable.mochy_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_progress, version, progress))
             .setOngoing(progress < 100)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setWhen(System.currentTimeMillis())
-            .setRequestPromotedOngoing(progress < 100)
+            .requestPromotedOngoing(progress < 100)
             .setShortCriticalText("$progress%")
         setProgressBar(builder, progress)
 
@@ -159,7 +160,7 @@ object DownloadNotificationManager {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_STATUS)
             .setWhen(System.currentTimeMillis())
-            .setRequestPromotedOngoing(false)
+            .requestPromotedOngoing(false)
             .setShortCriticalText(appContext.getString(R.string.done))
         setProgressBar(builder, 100)
 
@@ -183,7 +184,7 @@ object DownloadNotificationManager {
 
     private fun showDownloadStartingLegacy(version: String, fileSize: String) {
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.reosha_notification)
+            .setSmallIcon(R.drawable.mochy_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_file_size, version, fileSize))
             .setProgress(100, 0, false)
@@ -198,7 +199,7 @@ object DownloadNotificationManager {
 
     private fun updateDownloadProgressLegacy(progress: Int, version: String) {
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.reosha_notification)
+            .setSmallIcon(R.drawable.mochy_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_progress, version, progress))
             .setProgress(100, progress, false)

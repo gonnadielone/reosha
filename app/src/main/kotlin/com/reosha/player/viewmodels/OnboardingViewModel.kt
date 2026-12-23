@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.reosha.player.R
 import com.reosha.player.constants.AppTermsAcceptedKey
 import com.reosha.player.constants.ProfileCardNumberKey
 import com.reosha.player.constants.ProfileJoinedEpochDayKey
@@ -116,20 +117,20 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    /** A Reosha (or any playlist) CSV; null on success, otherwise what went wrong. */
+    /** A Mochy (or any playlist) CSV; null on success, otherwise what went wrong. */
     suspend fun importBackup(uri: Uri): String? = withContext(Dispatchers.IO) {
         try {
             val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: return@withContext "Couldn't open that file."
-            val parsed = parseImportCsv(text, fallbackPlaylistName = "Imported playlist")
-            if (parsed.totalSongs == 0 && parsed.totalPlaylists == 0) return@withContext "No songs in that file."
-            if (!importService.startImport(parsed)) return@withContext "Another import is still running."
+                ?: return@withContext context.getString(R.string.sweep2_onboarding_open_failed)
+            val parsed = parseImportCsv(text, fallbackPlaylistName = context.getString(R.string.imported_playlist))
+            if (parsed.totalSongs == 0 && parsed.totalPlaylists == 0) return@withContext context.getString(R.string.sweep2_onboarding_no_songs)
+            if (!importService.startImport(parsed)) return@withContext context.getString(R.string.import_component_already_running)
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Backup import failed")
-            "Couldn't read that file. Make sure it's a .csv backup."
+            context.getString(R.string.sweep2_onboarding_read_failed)
         }
     }
 
@@ -176,7 +177,7 @@ class OnboardingViewModel @Inject constructor(
 
     // ---- carrying on after a restore ----
 
-    // a restore restarts reosha, and this file says setup should carry on where it left off instead of starting over; it lives where backups never reach
+    // a restore restarts mochy, and this file says setup should carry on where it left off instead of starting over; it lives where backups never reach
     private val resumeMarker get() = File(context.noBackupFilesDir, ResumeMarkerName)
 
     /** true when the last run restored a backup and restarted */
@@ -229,7 +230,7 @@ class OnboardingViewModel @Inject constructor(
     companion object {
         private const val ResumeMarkerName = "onboarding_after_restore"
 
-        /** true when a restore from setup just restarted reosha, so the app opens setup again to finish it */
+        /** true when a restore from setup just restarted mochy, so the app opens setup again to finish it */
         fun isResumingAfterRestore(context: Context): Boolean = File(context.noBackupFilesDir, ResumeMarkerName).exists()
     }
 }

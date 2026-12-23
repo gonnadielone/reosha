@@ -13,4 +13,6 @@ interface CloudBackupEntryPoint {
     fun cloudSignIn(): CloudSignIn
 
     fun cloudBackupManager(): CloudBackupManager
+
+    fun phoneLinkHost(): com.reosha.player.link.phone.PhoneLinkHost
 }

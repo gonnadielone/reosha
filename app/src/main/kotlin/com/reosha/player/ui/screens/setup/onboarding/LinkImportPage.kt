@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -42,6 +40,8 @@ import com.reosha.player.importer.LinkImporter
 import com.reosha.player.importer.ParsedImport
 import com.reosha.player.importer.PlaylistAuthor
 import com.reosha.player.ui.screens.library.ImportSourceIcon
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.PendingImport
 
 @Composable

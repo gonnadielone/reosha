@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +43,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.music.innertube.YouTube
-import com.music.innertube.models.ArtistItem
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.ArtistItem
 import com.reosha.player.R
 import com.reosha.player.db.entities.ArtistEntity
 import com.reosha.player.db.entities.EditedArtist
@@ -54,7 +53,9 @@ import com.reosha.player.ui.component.SheetSearchField
 import com.reosha.player.ui.component.TopToaster
 import com.reosha.player.ui.component.bleedHorizontally
 import com.reosha.player.ui.player.menu.MenuRowSurface
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.utils.resize
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,6 +67,7 @@ private const val SearchSettleMs = 350L
 @Composable
 internal fun SongArtistPicker(state: SongEditState, sidePadding: Dp) {
     val context = LocalContext.current
+    val database = com.reosha.player.LocalDatabase.current
     var query by remember { mutableStateOf("") }
     val results = remember { mutableStateListOf<EditedArtist>() }
 
@@ -76,10 +78,19 @@ internal fun SongArtistPicker(state: SongEditState, sidePadding: Dp) {
             return@LaunchedEffect
         }
         delay(SearchSettleMs)
+        val library = withContext(Dispatchers.IO) {
+            database.searchArtists(text, 16).first().map {
+                EditedArtist(it.id, it.artist.name, it.artist.thumbnailUrl)
+            }
+        }
+        results.clear()
+        results.addAll(library)
+        if (com.reosha.player.utils.OfflineMode.isOn) return@LaunchedEffect
         val found = withContext(Dispatchers.IO) {
-            YouTube.search(text, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
+            val online = CatalogBackend.search(text, com.reosha.player.module.catalog.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
                 .filterIsInstance<ArtistItem>()
                 .map { EditedArtist(it.id, it.title, it.thumbnail?.resize(240, 240)) }
+            (library + online).distinctBy { it.id }
         }
         results.clear()
         results.addAll(found)

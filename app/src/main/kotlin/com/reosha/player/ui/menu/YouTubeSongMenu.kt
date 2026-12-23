@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -55,8 +54,8 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.LocalDatabase
 import com.reosha.player.LocalDownloadUtil
 import com.reosha.player.LocalPlayerConnection
@@ -76,6 +75,7 @@ import com.reosha.player.ui.component.ListDialog
 import com.reosha.player.ui.component.LocalBottomSheetPageState
 import com.reosha.player.ui.component.Material3MenuGroup
 import com.reosha.player.ui.component.Material3MenuItemData
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.ShowMediaInfo
 import com.reosha.player.ui.utils.resize
 import com.reosha.player.utils.joinByBullet
@@ -94,6 +94,13 @@ fun YouTubeSongMenu(
     onDismiss: () -> Unit,
     onHistoryRemoved: () -> Unit = {}
 ) {
+    val roomSuggest = com.reosha.player.ui.screens.together.rememberRoomSuggest(
+        id = song.id,
+        title = song.title,
+        artists = song.artists.map { it.name },
+        durationSeconds = song.duration,
+        thumbnail = song.thumbnail,
+    )
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -222,8 +229,7 @@ fun YouTubeSongMenu(
         ),
     ) {
         item {
-            // Download and Play next are what people open a song's menu for, so they get the two
-            // big cards. Then the song-menu mock's four rows - add to playlist, share, album, artist.
+            // download and play next are what people open a song's menu for so they get the two big cards, then the song menu mock's four rows, add to playlist, share, album and artist
             SheetActionCardRow {
                 SheetDownloadCard(
                     downloadState = download?.state,
@@ -266,6 +272,11 @@ fun YouTubeSongMenu(
         }
 
         item { Spacer(modifier = Modifier.height(10.dp)) }
+
+        roomSuggest?.let { suggest ->
+            item { Material3MenuGroup(items = listOf(com.reosha.player.ui.screens.together.roomSuggestItem(suggest, onDismiss))) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
+        }
 
         item {
             Material3MenuGroup(
@@ -396,7 +407,7 @@ fun YouTubeSongMenu(
                                 },
                                 onClick = {
                                     coroutineScope.launch {
-                                        YouTube.feedback(listOf(song.historyRemoveToken!!))
+                                        CatalogBackend.feedback(listOf(song.historyRemoveToken!!))
                                         delay(500)
                                         onHistoryRemoved()
                                         onDismiss()
@@ -446,7 +457,7 @@ fun YouTubeSongMenu(
                                 val isInLibrary = librarySong?.song?.inLibrary != null
 
                                 coroutineScope.launch {
-                                    YouTube.toggleSongLibrary(song.id, !isInLibrary)
+                                    CatalogBackend.toggleSongLibrary(song.id, !isInLibrary)
                                 }
 
                                 if (isInLibrary) {
@@ -471,6 +482,18 @@ fun YouTubeSongMenu(
             )
         }
 
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+        item {
+            Material3MenuGroup(
+                items = recommendationMenuItems(
+                    songId = song.id,
+                    thumbnail = song.thumbnail,
+                    artist = song.artists.firstOrNull { it.name.isNotBlank() }?.let { MediaMetadata.Artist(id = it.id, name = it.name) },
+                    onDismiss = onDismiss,
+                ),
+            )
+        }
         item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {

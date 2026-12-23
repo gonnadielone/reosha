@@ -13,7 +13,7 @@ import com.reosha.player.constants.ListenBrainzTokenKey
 import com.reosha.player.constants.ListenBrainzUsernameKey
 import com.music.lastfm.Audioscrobbler
 
-// the services reosha scrobbles to, each carrying its settings keys, profile links and api client
+// the services mochy scrobbles to, each carrying its settings keys, profile links and api client
 enum class ScrobbleSite(
     val label: String,
     val sessionKey: Preferences.Key<String>,

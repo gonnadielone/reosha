@@ -1,4 +1,4 @@
-// settings → storage: how much room reosha takes on each drive, the cache limit, clearing things, where things are saved and exporting songs
+// settings → storage: how much room mochy takes on each drive, the cache limit, clearing things, where things are saved and exporting songs
 
 package com.reosha.player.ui.screens.settings.storage
 
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +45,7 @@ import com.reosha.player.playback.StoredKind
 import com.reosha.player.ui.component.LocalMenuState
 import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.screens.library.showConfirm
+import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.utils.rememberPreference
 import com.reosha.player.viewmodels.DriveUsage
 import com.reosha.player.viewmodels.StorageUsage
@@ -68,7 +68,7 @@ fun StorageScreen(navController: NavController, viewModel: StorageViewModel = hi
     LaunchedEffect(downloads?.size) { viewModel.measure() }
 
     SubSettingsScaffold(title = stringResource(R.string.storage), onBack = { navController.navigateUp() }) {
-        // one overall card per drive reosha keeps things on, the phone first
+        // one overall card per drive mochy keeps things on, the phone first
         val drives = usage?.drives
         if (drives == null) {
             OverallCard(null)
@@ -111,9 +111,9 @@ private fun SectionText(text: String) {
 @Composable
 private fun headline(usage: StorageUsage): String =
     if (usage.drives.size == 1) {
-        stringResource(R.string.storage_uses, percentOf(usage.reosha, usage.phone.total), formatSize(usage.reosha))
+        stringResource(R.string.storage_uses, percentOf(usage.mochy, usage.phone.total), formatSize(usage.mochy))
     } else {
-        stringResource(R.string.storage_uses_drives, formatSize(usage.reosha), usage.drives.size)
+        stringResource(R.string.storage_uses_drives, formatSize(usage.mochy), usage.drives.size)
     }
 
 // like 1.4%, or <0.1% for a sliver, so a small app never reads as using nothing
@@ -137,16 +137,16 @@ private fun OverallCard(drive: DriveUsage?) {
         Spacer(Modifier.height(14.dp))
         UsageBar(
             parts = listOf(
-                BarPart(ReoshaGreen, drive?.reosha ?: 0),
+                BarPart(MochyGreen, drive?.mochy ?: 0),
                 BarPart(OthersGrey, drive?.othersUsed ?: 0),
             ),
             total = drive?.total ?: 0,
         )
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            LegendSwatch(ReoshaGreen)
+            LegendSwatch(MochyGreen)
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.storage_legend_reosha), style = storageText(16f, FontWeight.SemiBold))
+            Text(stringResource(R.string.storage_legend_mochy), style = storageText(16f, FontWeight.SemiBold))
             Spacer(Modifier.width(16.dp))
             LegendSwatch(OthersGrey)
             Spacer(Modifier.width(8.dp))
@@ -166,17 +166,17 @@ private fun BreakdownCard(usage: StorageUsage?) {
         UsageBar(
             parts = listOf(
                 BarPart(CacheOrange, usage?.cache ?: 0),
-                BarPart(ReoshaGreen, usage?.downloads ?: 0),
+                BarPart(MochyGreen, usage?.downloads ?: 0),
                 BarPart(DatabaseRed, usage?.database ?: 0),
                 BarPart(CoversYellow, usage?.localCovers ?: 0),
                 BarPart(AppDataBlue, usage?.appData ?: 0),
             ),
-            total = usage?.reosha ?: 0,
+            total = usage?.mochy ?: 0,
         )
         Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LegendRow(CacheOrange, stringResource(R.string.storage_legend_cache), usage?.let { formatSize(it.cache) })
-            LegendRow(ReoshaGreen, stringResource(R.string.storage_legend_downloads), usage?.let { formatSize(it.downloads) })
+            LegendRow(MochyGreen, stringResource(R.string.storage_legend_downloads), usage?.let { formatSize(it.downloads) })
             LegendRow(DatabaseRed, stringResource(R.string.storage_legend_database), usage?.let { formatSize(it.database) })
             LegendRow(CoversYellow, stringResource(R.string.storage_legend_local_covers), usage?.let { formatSize(it.localCovers) })
             LegendRow(AppDataBlue, stringResource(R.string.storage_legend_app_data), usage?.let { formatSize(it.appData) })
@@ -253,7 +253,6 @@ private fun cacheLimitLabel(megabytes: Int): String = when {
 private fun ClearButtons(viewModel: StorageViewModel, downloadCount: Int, usage: StorageUsage?) {
     val busy by viewModel.busy.collectAsState()
     val menuState = LocalMenuState.current
-    val context = androidx.compose.ui.platform.LocalContext.current
     val removeTitle = stringResource(R.string.storage_remove_downloads_title)
     val removeMessage = stringResource(R.string.storage_remove_downloads_message)
     val removeAction = stringResource(R.string.storage_remove_downloads)
@@ -263,7 +262,16 @@ private fun ClearButtons(viewModel: StorageViewModel, downloadCount: Int, usage:
     val coversTitle = stringResource(R.string.storage_clear_local_covers_title)
     val coversMessage = stringResource(R.string.storage_clear_local_covers_message)
     val coversAction = stringResource(R.string.storage_clear_local_covers_action)
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val gifRefresh = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // how much room the canvas gifs for discord take, measured again after a clear
+    val gifs by androidx.compose.runtime.produceState(com.reosha.player.discord.CanvasGifStore.Stats(0L, 0), gifRefresh.intValue, busy) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.reosha.player.discord.CanvasGifStore.stats(context) }
+    }
+    val gifTitle = stringResource(R.string.storage_clear_canvas_gifs_title)
+    val gifMessage = stringResource(R.string.storage_clear_canvas_gifs_message)
+    val gifAction = stringResource(R.string.storage_clear_canvas_gifs_action)
     val coversRefresh = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // the animated covers kept by keep animated covers, measured again after a clear
     val keptCovers by androidx.compose.runtime.produceState(0L, coversRefresh.intValue, busy) {
@@ -291,6 +299,21 @@ private fun ClearButtons(viewModel: StorageViewModel, downloadCount: Int, usage:
             danger = true,
             enabled = !busy && (usage?.localCovers ?: 0L) > 0L,
             onClick = { menuState.showConfirm(coversTitle, coversMessage, coversAction, viewModel::clearLocalCovers) },
+        )
+        StorageActionButton(
+            label = stringResource(R.string.storage_clear_canvas_gifs),
+            detail = if (gifs.count == 0) stringResource(R.string.storage_canvas_gifs_none)
+            else stringResource(R.string.storage_canvas_gifs_detail, formatSize(gifs.bytes), gifs.count),
+            danger = true,
+            enabled = !busy && gifs.count > 0,
+            onClick = {
+                menuState.showConfirm(gifTitle, gifMessage, gifAction) {
+                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        com.reosha.player.discord.CanvasGifStore.clear(context)
+                        gifRefresh.intValue++
+                    }
+                }
+            },
         )
         StorageActionButton(
             label = stringResource(R.string.storage_clear_animated_covers),

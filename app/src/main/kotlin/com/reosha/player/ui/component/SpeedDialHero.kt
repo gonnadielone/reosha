@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -39,6 +38,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.reosha.player.R
 import com.reosha.player.playback.PlayerConnection
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.resize
 
 // the concept's tile grid: tiles this share of the hero's width, leaning up to the right
@@ -64,8 +64,9 @@ private val SummonTitleStyle: TextStyle
 /** the hero card that opens your speed dial: its covers tilted over a wash of their own colours */
 @Immutable
 data class SpeedDialHeroItem(val covers: List<String>) : HeroCarouselItem {
-    override fun label(isPlaying: Boolean): HeroLabel = HeroLabel("Speed Dial", textRes = R.string.speed_dial_label)
-    override val mainText: String = "Summon speed dial"
+    override fun label(isPlaying: Boolean): HeroLabel = HeroLabel("", textRes = R.string.speed_dial_label)
+    override val mainText: String = ""
+    override val mainTextRes: Int = R.string.ui_hero_summon_speed_dial
     override val subText: String = ""
     override val thumbnailUrl: String? = null
     override val mediaId: String? = null

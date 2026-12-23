@@ -3,8 +3,8 @@
 package com.reosha.player.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
+import com.reosha.player.backend.CatalogBackend
+import com.reosha.player.module.catalog.SongItem
 import com.reosha.player.extensions.toMediaItem
 import com.reosha.player.models.MediaMetadata
 import kotlinx.coroutines.Dispatchers.IO
@@ -31,7 +31,7 @@ class YouTubePlaylistQueue(
                     mediaItemIndex = startIndex,
                 )
             } else {
-                val playlistPage = YouTube.playlist(playlistId).getOrThrow()
+                val playlistPage = CatalogBackend.playlist(playlistId).getOrThrow()
                 continuation = playlistPage.songsContinuation
                 Queue.Status(
                     title = playlistPage.playlist.title,
@@ -51,7 +51,7 @@ class YouTubePlaylistQueue(
 
             for (attempt in 0..MAX_RETRIES) {
                 try {
-                    val continuationPage = YouTube.playlistContinuation(currentContinuation).getOrThrow()
+                    val continuationPage = CatalogBackend.playlistContinuation(currentContinuation).getOrThrow()
                     continuation = continuationPage.continuation
                     failedPageLoads = 0
                     return@withContext continuationPage.songs.map { it.toMediaItem() }

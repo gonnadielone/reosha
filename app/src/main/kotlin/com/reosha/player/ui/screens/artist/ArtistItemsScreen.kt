@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -79,16 +77,18 @@ import com.reosha.player.ui.screens.library.LibraryIndexRail
 import com.reosha.player.ui.screens.library.indexLandingUnderBar
 import com.reosha.player.ui.screens.library.indexSections
 import com.reosha.player.ui.screens.library.rememberIndexGlide
+import com.reosha.player.ui.theme.CircleShape
+import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.ui.utils.backToMain
 import com.reosha.player.utils.ArtistVideos
 import com.reosha.player.utils.makeTimeString
 import com.reosha.player.viewmodels.ArtistItemsViewModel
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
+import com.reosha.player.module.catalog.AlbumItem
+import com.reosha.player.module.catalog.ArtistItem
+import com.reosha.player.module.catalog.PlaylistItem
+import com.reosha.player.module.catalog.SongItem
+import com.reosha.player.module.catalog.WatchEndpoint
+import com.reosha.player.module.catalog.CatalogItem
 
 /** what a shelf's page holds, read off its items: YouTube's titles are in the account's language */
 private enum class ItemsKind(val labelRes: Int, val countRes: Int) {
@@ -99,7 +99,7 @@ private enum class ItemsKind(val labelRes: Int, val countRes: Int) {
     Artists(R.string.supplemental_kind_artists, R.string.supplemental_count_artists),
 }
 
-private fun kindOf(items: List<YTItem>): ItemsKind? {
+private fun kindOf(items: List<CatalogItem>): ItemsKind? {
     val first = items.firstOrNull() ?: return null
     return when (first) {
         is SongItem -> {
@@ -178,7 +178,7 @@ fun ArtistItemsScreen(
         )
     }
 
-    fun showMenu(item: YTItem) {
+    fun showMenu(item: CatalogItem) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         menuState.show {
             when (item) {
@@ -195,7 +195,7 @@ fun ArtistItemsScreen(
         }
     }
 
-    fun open(item: YTItem) {
+    fun open(item: CatalogItem) {
         when (item) {
             is SongItem -> if (item.id == mediaMetadata?.id) {
                 playerConnection.togglePlayPause()
@@ -293,6 +293,7 @@ fun ArtistItemsScreen(
                     PlaylistTrackRow(
                         thumbnailUrl = song.thumbnail,
                         songId = song.id,
+                    metadata = { song.toMediaMetadata() },
                         title = song.title,
                         subtitle = listOfNotNull(
                             song.album?.name ?: song.artists.joinToString { it.name },
@@ -418,7 +419,7 @@ fun ArtistItemsScreen(
     }
 }
 
-private fun cellSubtitle(item: YTItem): String? = when (item) {
+private fun cellSubtitle(item: CatalogItem): String? = when (item) {
     is AlbumItem -> item.year?.toString()
     is PlaylistItem -> listOfNotNull(item.author?.name, item.songCountText).joinToString(" · ").ifBlank { null }
     is SongItem -> item.artists.joinToString { it.name }.ifBlank { null }

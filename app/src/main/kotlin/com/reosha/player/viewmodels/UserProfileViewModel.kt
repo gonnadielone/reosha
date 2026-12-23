@@ -1,13 +1,12 @@
-// UserProfileViewModel.kt
-//
-// What the profile page shows: listening totals, what you've been playing, your playlists and the
-// artists you play most. All of it comes from the local library and play history.
+// what the profile page shows, listening totals, what you've been playing, your playlists and the artists you play most, all of it comes from the local library and play history
 
 package com.reosha.player.viewmodels
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.reosha.player.App
+import com.reosha.player.R
 import com.reosha.player.db.MusicDatabase
 import com.reosha.player.db.entities.Artist
 import com.reosha.player.db.entities.Playlist
@@ -33,7 +32,12 @@ import javax.inject.Inject
 data class ListenTotal(val label: String, val songs: Int, val playTimeMs: Long) {
     companion object {
         /** Shown until the first count arrives, so the numbers roll up from zero instead of popping in. */
-        val Placeholder = listOf(ListenTotal("ALL TIME", 0, 0L), ListenTotal("THIS MONTH", 0, 0L), ListenTotal("THIS WEEK", 0, 0L))
+        val Placeholder: List<ListenTotal>
+            get() = listOf(
+                ListenTotal(App.string(R.string.s3_profile_all_time), 0, 0L),
+                ListenTotal(App.string(R.string.s3_profile_this_month), 0, 0L),
+                ListenTotal(App.string(R.string.s3_profile_this_week), 0, 0L),
+            )
     }
 }
 
@@ -64,10 +68,7 @@ class UserProfileViewModel @Inject constructor(
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /**
-     * Keeps every list above loaded for as long as the caller stays collecting, so the profile page
-     * has them the moment it opens instead of filling in while it animates.
-     */
+    // keeps every list above loaded for as long as the caller stays collecting so the profile page has them the moment it opens instead of filling in while it animates
     suspend fun keepWarm() {
         merge(recentSongs, playlists, likedCount, topArtists, listens).collect { }
     }
@@ -90,6 +91,10 @@ class UserProfileViewModel @Inject constructor(
             return ListenTotal(label, songs.size, ms)
         }
 
-        return listOf(total("ALL TIME", 0L), total("THIS MONTH", monthStart), total("THIS WEEK", weekStart))
+        return listOf(
+            total(App.string(R.string.s3_profile_all_time), 0L),
+            total(App.string(R.string.s3_profile_this_month), monthStart),
+            total(App.string(R.string.s3_profile_this_week), weekStart),
+        )
     }
 }
