@@ -321,7 +321,7 @@ fun SearchScreen(
                         onDispose { peopleViewModel.query.value = "" }
                     }
                     val suggestionState by suggestionViewModel.viewState.collectAsStateWithLifecycle()
-                    val peopleState by peopleViewModel.state.collectAsStateWithLifecycle()
+                    val peopleState = com.reosha.player.viewmodels.PeopleSearchState()
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     val titleTravelPx = remember(density) { with(density) { SearchTitleBlockHeight.toPx() } }
                     Box(

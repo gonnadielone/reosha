@@ -96,7 +96,7 @@ fun SearchSidePane(
     val suggestionState = if (selected == null) suggestionViewModel.viewState.collectAsState().value
         else com.reosha.player.viewmodels.SearchSuggestionViewState()
     val peopleViewModel: com.reosha.player.viewmodels.PeopleSearchViewModel = hiltViewModel()
-    val peopleState by peopleViewModel.state.collectAsState()
+    val peopleState = com.reosha.player.viewmodels.PeopleSearchState()
     LaunchedEffect(query.text, selected) {
         if (selected == null) suggestionViewModel.query.value = query.text
         peopleViewModel.query.value = if (selected == null) query.text else ""
