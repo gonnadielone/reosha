@@ -42,7 +42,7 @@ class PeopleSearchViewModel @Inject constructor(
 ) : ViewModel() {
 
     val query = MutableStateFlow("")
-    val limit = MutableStateFlow(MaxShown)
+    val limit = MutableStateFlow(5)
     val includeSelf = MutableStateFlow(false)
     private val retryTick = MutableStateFlow(0)
 
