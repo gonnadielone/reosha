@@ -320,8 +320,8 @@ internal fun ProfileMorphHost(
             .onPlaced { state.target.root = it }
             .pointerInput(Unit) {},
     ) {
-        val displayName = signedIn?.me?.name?.takeIf { it.isNotBlank() } ?: idCardName(username)
-        val displayPhoto: Any? = photo ?: signedIn?.me?.avatar
+        val displayName = idCardName(username)
+        val displayPhoto: Any? = photo
         val nameMaxWidth = maxWidth - HomeContentInset * 2
 
         ProfileBackdrop(state, dots = signedIn != null)

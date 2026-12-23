@@ -49,18 +49,7 @@ class Socials @Inject constructor(
     val session: String? get() = _session.value
 
     init {
-        scope.launch {
-            context.dataStore.data
-                .map { it[com.reosha.player.constants.SimulateForkKey] ?: false }
-                .distinctUntilChanged()
-                .collect { simulating ->
-                    if (simulating || !OfficialApp.isAllowed(context)) {
-                        _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
-                    } else {
-                        _account.value = SocialAccount.SignedOut
-                    }
-                }
-        }
+        _account.value = SocialAccount.SignedOut
     }
 
     suspend fun connect(): Boolean = false
