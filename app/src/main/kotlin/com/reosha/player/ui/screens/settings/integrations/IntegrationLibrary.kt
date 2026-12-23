@@ -46,8 +46,8 @@ import com.reosha.player.module.IntegrationAlbum
 import com.reosha.player.module.IntegrationPlaylist
 import com.reosha.player.module.IntegrationTrack
 import com.reosha.player.ui.component.DefaultDialog
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationColors
+import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
+import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
 import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.CollectionPreview
 

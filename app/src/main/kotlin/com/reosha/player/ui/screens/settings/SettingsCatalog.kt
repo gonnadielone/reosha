@@ -11,7 +11,6 @@ import com.reosha.player.ui.screens.devices.DeviceIntegrationRoute
 import com.reosha.player.ui.screens.gesture.FontHighlightKey
 import com.reosha.player.ui.screens.settings.importsync.YouTubeSyncRoute
 import com.reosha.player.ui.screens.settings.integrations.IntegrationsRoute
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationRoute
 import com.reosha.player.ui.screens.settings.integrations.scrobbleServiceRoute
 import com.reosha.player.ui.screens.settings.modules.ModuleBrowserRoute
 

@@ -42,10 +42,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.reosha.player.R
 import com.reosha.player.module.AccountState
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCardTitle
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationColors
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationTextField
+import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
+import com.reosha.player.ui.screens.settings.integrations.IntegrationCardTitle
+import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
+import com.reosha.player.ui.screens.settings.integrations.IntegrationTextField
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.IntegrationTab

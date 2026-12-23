@@ -288,12 +288,6 @@ private val RecommendedOptions = listOf(
         },
     ),
     RecommendedSetting(
-        titleRes = R.string.settings_rec_discord,
-        pageRes = R.string.integrations,
-        route = IntegrationRoute,
-        icon = { painterResource(R.drawable.discord) },
-    ),
-    RecommendedSetting(
         titleRes = R.string.settings_rec_import,
         pageRes = R.string.experimental_import_sync_title,
         route = ImportSyncRoute,

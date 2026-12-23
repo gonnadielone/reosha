@@ -45,9 +45,9 @@ import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.screens.settings.appmanager.GraphColors
 import com.reosha.player.ui.screens.settings.appmanager.appManagerRoute
 import com.reosha.player.ui.screens.settings.appmanager.title
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationColors
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationSectionTitle
+import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
+import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
+import com.reosha.player.ui.screens.settings.integrations.IntegrationSectionTitle
 import com.reosha.player.ui.screens.settings.integrations.navidrome.NavidromeSignInForm
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.utils.rememberPreference

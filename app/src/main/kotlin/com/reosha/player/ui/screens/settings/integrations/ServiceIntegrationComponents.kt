@@ -48,9 +48,9 @@ import com.reosha.player.ui.component.DefaultDialog
 import com.reosha.player.ui.component.LocalZoomOutOverlayState
 import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.screens.settings.importsync.PendingImportHost
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationColors
-import com.reosha.player.ui.screens.settings.integrations.IntegrationUIComponents.IntegrationSectionTitle
+import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
+import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
+import com.reosha.player.ui.screens.settings.integrations.IntegrationSectionTitle
 import com.reosha.player.ui.screens.settings.modules.ModulesRoute
 import com.reosha.player.ui.screens.settings.modules.moduleRoute
 import com.reosha.player.ui.screens.settings.modules.showModuleSignInSheet
