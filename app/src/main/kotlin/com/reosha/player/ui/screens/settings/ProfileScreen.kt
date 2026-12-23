@@ -930,7 +930,6 @@ fun ProfileScreen(navController: NavController) {
                         val rewrapCard = com.reosha.player.ui.component.rememberRewrapHero()
 
                         Spacer(Modifier.height(26.dp))
-                                                SocialsTile(onClick = { navController.navigate(SocialRoutes.Socials) }) })
                         Spacer(Modifier.height(180.dp))
                     }
                     },
