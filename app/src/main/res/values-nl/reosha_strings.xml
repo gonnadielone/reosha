@@ -270,4 +270,7 @@
     <string name="copied_title">Titel gekopieerd</string>
     <string name="copied_artist">Artiest gekopieerd</string>
     <string name="play_pause">Afspelen/Pauzeer</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details_description">Toon de titel van het nummer duidelijk in plaats van de naam van de artiest</string>
+    <string name="visit_mochy">Bezoek mochy</string>
 </resources>

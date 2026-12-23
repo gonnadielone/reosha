@@ -197,4 +197,5 @@
     <string name="settings_section_system">Sistema eta Honi buruz</string>
     <string name="audio_offload">Offload desgaitu</string>
     <string name="audio_offload_description">Erabili offload audio-bidea audioa erreproduzitzeko. Hau desgaitzeak energia-kontsumoa handitu dezake, baina erabilgarria izan daiteke audioa erreproduzitzean edo post-prozesamenduan arazoak badituzu</string>
+    <string name="discord">Discord</string>
 </resources>

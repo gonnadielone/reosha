@@ -179,4 +179,5 @@
         <item quantity="one">1 sekund</item>
         <item quantity="other">%d sekunder</item>
     </plurals>
+    <string name="discord">Discord</string>
 </resources>

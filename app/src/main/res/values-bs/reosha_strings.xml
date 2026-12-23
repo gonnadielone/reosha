@@ -135,4 +135,5 @@
         <item quantity="few">%dsekunde</item>
         <item quantity="other">%dsekundi</item>
     </plurals>
+    <string name="discord">Discord</string>
 </resources>

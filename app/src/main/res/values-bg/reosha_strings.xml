@@ -229,4 +229,7 @@
     <string name="hide_video_songs">Скриване на видео</string>
     <string name="details_desc">Преглед на информацията за песента</string>
     <string name="edit_desc">Промяна на заглавието или изпълнителя</string>
+    <string name="discord">Дискорд</string>
+    <string name="discord_use_details">Използвайте подробности вместо статус</string>
+    <string name="discord_use_details_description">Показване заглавията на песните вместо имената на изпълнителите</string>
 </resources>

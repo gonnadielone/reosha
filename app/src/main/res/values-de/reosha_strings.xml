@@ -581,4 +581,9 @@
     <string name="column_label">Spalte %d</string>
     <string name="csv_import_failed">Fehler beim Importieren der CSV-Datei</string>
     <string name="csv_preview_failed">Fehler beim Anzeigen der CSV-Datei</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Verwende Details anstelle von Statusangaben</string>
+    <string name="discord_use_details_description">Songtitel anstelle von Künstlernamen prominent anzeigen</string>
+    <string name="listening_to_mochy">mochy hören</string>
+    <string name="visit_mochy">Besuchen Sie mochy</string>
 </resources>

@@ -399,4 +399,9 @@
     <string name="decryption_library_newpipe_desc">Oficjalna biblioteka TeamNewPipe. Najlepiej dostosowana do zmian na YouTube. Zalecana jako domyślna. W razie błędu automatycznie przełącza się na PipePipe API.</string>
     <string name="decryption_library_pipepipe_api">PipePipe API</string>
     <string name="decryption_library_pipepipe_api_desc">Deszyfrowanie oparte na API przy użyciu MetroExtractor. Szybsze, ale zależne od zewnętrznego serwera. W razie błędu automatycznie przełącza się na NewPipe.</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Używaj detali zamiast stanu</string>
+    <string name="discord_use_details_description">Pokaż wyraźnie nazwy utworów zamiast artystów</string>
+    <string name="listening_to_mochy">Słuchasz mochy</string>
+    <string name="visit_mochy">Odwiedź mochy</string>
 </resources>

@@ -368,4 +368,9 @@
     <string name="widget_description">Musikkavspelarwidget med avspelingskontrollar</string>
     <string name="queue_widget_description">Musikkavspelar med køførehandsvisning</string>
     <string name="turntable_widget_description">Snartilgang til songen du spela av nylegast</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Nøyt detaljar i staden for ein tilstand</string>
+    <string name="discord_use_details_description">Syn songtittel fremst i staden for artistnamn</string>
+    <string name="listening_to_mochy">Høyrer på mochy</string>
+    <string name="visit_mochy">Vitja mochy</string>
 </resources>

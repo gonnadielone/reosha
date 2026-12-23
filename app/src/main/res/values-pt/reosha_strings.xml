@@ -387,4 +387,9 @@
     <string name="like">Gosto</string>
     <string name="widget_description">Widget de reprodutor de música com controlos de reprodução</string>
     <string name="turntable_widget_description">Acesso rápido para a tua faixa mais reproduzida recentemente</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Usar detalhes em vez de estado</string>
+    <string name="discord_use_details_description">Mostrar titulo da música proeminentemente em vez de nome do artista</string>
+    <string name="listening_to_mochy">Ouvir no mochy</string>
+    <string name="visit_mochy">Visitar mochy</string>
 </resources>

@@ -272,4 +272,7 @@
     <string name="share_desc">Link megosztása</string>
     <string name="delete_desc">Elem végleges eltávolítása</string>
     <string name="advanced_desc">Tempó és hangmagasság módosítása</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Részleteket használjon státusz helyett</string>
+    <string name="discord_use_details_description">A dal címe jelenjen meg kiemelten az előadó neve helyett</string>
 </resources>

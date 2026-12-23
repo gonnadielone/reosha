@@ -167,4 +167,5 @@
         <item quantity="one">%d ثانیه</item>
         <item quantity="other">%d ثانیه</item>
     </plurals>
+    <string name="discord">دیسکورد</string>
 </resources>

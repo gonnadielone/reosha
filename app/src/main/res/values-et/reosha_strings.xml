@@ -169,4 +169,5 @@
     <string name="lastfm_now_playing">Saada hetkel esitatava loo andmed</string>
     <string name="last_fm_send_likes">Saada meeldimised/mittemeeldimised</string>
     <string name="scrobbling_configuration">Kraasimise seadistused</string>
+    <string name="discord">Discord</string>
 </resources>

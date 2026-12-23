@@ -399,4 +399,9 @@
     <string name="decryption_library_newpipe_desc">Офіційна бібліотека TeamNewPipe. Найактуальніша з урахуванням змін YouTube. Рекомендована за замовчуванням. Автоматичне повернення до PipePipe API у разі невдачі.</string>
     <string name="decryption_library_pipepipe_api">PipePipe API</string>
     <string name="decryption_library_pipepipe_api_desc">Розшифровка на основі API за допомогою MetroExtractor. Швидша, але залежить від зовнішнього API. Автоматичне повернення до NewPipe у разі невдачі.</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Використовуйте деталі замість штату</string>
+    <string name="discord_use_details_description">Помітно показувати назву пісні замість імен виконавців</string>
+    <string name="listening_to_mochy">Слухаючи mochy</string>
+    <string name="visit_mochy">Відвідайте mochy</string>
 </resources>

@@ -144,4 +144,5 @@
     <string name="configure_app_language">Handter appspråk</string>
     <string name="intent_app_language_not_found">Kunne ikke finne appspråkinnstillinger, vennligst endre dem for hånd</string>
     <string name="open_supported_links">Åpne støttede lenker som standard</string>
+    <string name="discord">Discord</string>
 </resources>

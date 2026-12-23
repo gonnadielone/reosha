@@ -318,4 +318,8 @@
     <string name="progress_percent">Napredek: %s%%</string>
     <string name="listening_to_reosha">Poslušaš reosha</string>
     <string name="listen_on_youtube_music">Poslušaj v YouTube Music</string>
+    <string name="discord">Discord</string>
+    <string name="discord_use_details">Uporabi podrobnosti namesto statusa</string>
+    <string name="discord_use_details_description">Izpostavi naslov pesmi namesto izvajalca</string>
+    <string name="listening_to_mochy">Poslušaš mochy</string>
 </resources>
