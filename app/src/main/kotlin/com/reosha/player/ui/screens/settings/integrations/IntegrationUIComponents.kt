@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,3 +69,11 @@ fun IntegrationSwitchCard(
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
+
+internal object IntegrationColors {
+    val Card = androidx.compose.ui.graphics.Color(0xFF1F1F1F)
+    val Primary = androidx.compose.ui.graphics.Color.White
+    val Secondary = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f)
+}
+
+internal val IntegrationFieldSelected = androidx.compose.ui.graphics.Color(0xFF3A3A3A)
