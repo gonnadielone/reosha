@@ -265,6 +265,7 @@ private fun ClearButtons(viewModel: StorageViewModel, downloadCount: Int, usage:
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val gifRefresh = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val gifs = remember { object { val count = 0; val bytes = 0L } }
 
     val gifTitle = stringResource(R.string.storage_clear_canvas_gifs_title)
     val gifMessage = stringResource(R.string.storage_clear_canvas_gifs_message)
