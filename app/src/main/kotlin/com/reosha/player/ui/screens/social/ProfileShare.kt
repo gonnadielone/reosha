@@ -47,19 +47,6 @@ fun rememberLocalPlaylistProfileShare(
     val (simulateFork) = com.reosha.player.utils.rememberPreference(com.reosha.player.constants.SimulateForkKey, false)
     if (simulateFork || !com.reosha.player.modules.browser.StoreSignature.isOfficial(context)) return null
     return null
-
-    val on = existingRef != null && me.shares.playlists.any { it.ref == existingRef }
-    val safeCover = cover?.takeIf { it.startsWith("https://") }
-    return ProfileShare(on) {
-        val finish: (Boolean) -> Unit = { ok ->
-            if (ok) TopToaster.show(context.getString(if (on) R.string.social_removed_from_profile else R.string.social_added_to_profile), iconRes = R.drawable.person)
-            else TopToaster.error(context.getString(R.string.social_save_failed))
-        }
-        when {
-            existingRef != null -> socials.setSharedSoon(SocialShare("playlist", existingRef, title, null, safeCover), !on, finish)
-            else -> sharedPlaylists.shareAndPinSoon(playlistId, title, safeCover, finish)
-        }
-    }
 }
 
 // clean menu row with no description text: show in my profile, or hide from profile when already shown

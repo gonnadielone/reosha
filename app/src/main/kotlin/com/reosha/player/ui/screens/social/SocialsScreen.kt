@@ -288,7 +288,7 @@ private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modif
 
 internal fun problemText(problem: SocialProblem): Int = when (problem) {
     SocialProblem.Offline -> R.string.socials_offline
-    SocialProblem.Discord -> R.string.socials_discord_failed
+    SocialProblem.Offline -> R.string.socials_discord_failed
     SocialProblem.Server -> R.string.socials_server_failed
     SocialProblem.Unofficial -> R.string.socials_unofficial
 }

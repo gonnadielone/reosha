@@ -70,12 +70,11 @@ class PeopleSearchViewModel @Inject constructor(
                     publish(PeopleSearchState(unofficial = true))
                     return@collectLatest
                 }
-                val signedIn = input.account as? SocialAccount.SignedIn
-                if (signedIn == null || socials.session == null) {
+                publish(PeopleSearchState(signedOut = true))
+                return@collectLatest
                     publish(PeopleSearchState(signedOut = true))
                     return@collectLatest
                 }
-                val myId = signedIn.me.id
                 if (text.removePrefix("@").length < 2) {
                     publish(PeopleSearchState(tooShort = true, myId = myId))
                     return@collectLatest
