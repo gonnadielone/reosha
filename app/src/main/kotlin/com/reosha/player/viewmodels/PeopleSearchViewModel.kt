@@ -63,13 +63,8 @@ class PeopleSearchViewModel @Inject constructor(
             ) { typed, account, max, showSelf, _ ->
                 SearchInput(typed, account, max, showSelf)
             }.collectLatest { input ->
-                val text = input.typed.trim()
-                val unofficial = !OfficialApp.isAllowed(context) ||
-                    (input.account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
-                if (unofficial) {
-                    publish(PeopleSearchState(unofficial = true))
-                    return@collectLatest
-                }
+            publish(PeopleSearchState(signedOut = true))
+        }
                 publish(PeopleSearchState(signedOut = true))
                 return@collectLatest
                     publish(PeopleSearchState(signedOut = true))
