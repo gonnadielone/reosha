@@ -191,7 +191,7 @@ fun OnlineSearchResult(
     val suggestionState = if (searchActive && web == null) suggestionViewModel.viewState.collectAsState().value
         else com.reosha.player.viewmodels.SearchSuggestionViewState()
     val peopleViewModel: com.reosha.player.viewmodels.PeopleSearchViewModel = hiltViewModel()
-    val peopleState by peopleViewModel.state.collectAsState()
+    val peopleState = com.reosha.player.viewmodels.PeopleSearchState()
     val activeListState = rememberLazyListState()
 
     val listState = rememberLazyListState()
