@@ -29,7 +29,7 @@ jobs:
     name: Work out what to build
     runs-on: ubuntu-latest
     # forks never get the keys, and a build without them would be signed with a throwaway one
-    if: github.repository == 'realidkroo/Mochy-Music'
+    if: github.repository == 'realidkroo/Mochy-Music' || github.repository == 'gonnadielone/reosha'
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
       version: ${{ steps.plan.outputs.version }}
