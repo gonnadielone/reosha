@@ -1306,7 +1306,6 @@ acesso rápido</string>
     <string name="discord_activity_name_description">Nome personalizado para a atividade (deixe vazio para usar o padrão)</string>
     <string name="discord_advanced_mode">Modo avançado</string>
     <string name="discord_advanced_mode_description">Mostrar opções adicionais de personalização da Presença Avançada</string>
-    <string name="yt_sync_exclude_title">Não enviar músicas importadas ao YouTube</string>
     <string name="discord_custom_pick">Escolher uma imagem</string>
     <string name="discord_custom_change">Alterar imagem</string>
     <string name="discord_custom_note">O Discord só exibe imagens da Web, então o Mochy envia a sua para um serviço gratuito de hospedagem de arquivos e a exibe por lá.</string>
