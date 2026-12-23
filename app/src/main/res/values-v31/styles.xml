@@ -10,4 +10,11 @@
         <item name="android:fontFamily">@font/inter</item>
         <item name="fontFamily">@font/inter</item>
     </style>
+
+    <!-- Reosha widget theme (API 31+) -->
+    <style name="Theme.Widget.reosha" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:colorBackground">#E6E1E5</item>
+    </style>
 </resources>
