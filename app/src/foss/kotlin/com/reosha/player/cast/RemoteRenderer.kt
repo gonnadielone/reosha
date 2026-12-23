@@ -4,7 +4,7 @@ package com.reosha.player.cast
 
 import kotlinx.coroutines.flow.StateFlow
 
-/** what a receiver is doing, as far as reosha can tell */
+/** what a receiver is doing, as far as mochy can tell */
 data class RemoteState(
     val playing: Boolean = false,
     val buffering: Boolean = false,
@@ -32,7 +32,7 @@ data class RemoteMedia(
     val dlnaFeatures: String = CastMediaProxy.DefaultDlnaFeatures,
 )
 
-/** a cast receiver reosha drives itself, without google play services: a chromecast or a dlna renderer */
+/** a cast receiver mochy drives itself, without google play services: a chromecast or a dlna renderer */
 interface RemoteRenderer {
     val state: StateFlow<RemoteState>
 
