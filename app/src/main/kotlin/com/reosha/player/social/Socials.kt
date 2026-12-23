@@ -40,7 +40,6 @@ class Socials @Inject constructor(
     private val api: SocialApi,
     private val database: MusicDatabase,
 ) {
-    private val prefs = context.getSharedPreferences(PrefsName, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pushing = Mutex()
     private val _session = MutableStateFlow<String?>(null)
@@ -102,27 +101,16 @@ class Socials @Inject constructor(
     }
 
     private fun saveSession(value: String) {
-        prefs.edit { putString(SessionKey, SecretVault.seal(value, SecretVault.SocialDomain)) }
-        SecretGuard.register(GuardSlot, value)
         _session.value = value
     }
 
     private fun forgetSession() {
-        prefs.edit {
-            remove(SessionKey)
-        }
-        SecretGuard.clear(GuardSlot)
         _session.value = null
         _account.value = SocialAccount.SignedOut
         scope.launch { ProfileStore.clearRemotePhoto(context) }
     }
 
-    private fun readSession(): String? {
-        val sealed = prefs.getString(SessionKey, null) ?: return null
-        val opened = SecretVault.open(sealed, SecretVault.SocialDomain) ?: return null.also { prefs.edit { remove(SessionKey) } }
-        SecretGuard.register(GuardSlot, opened)
-        return opened
-    }
+    private fun readSession(): String? = null
 
     private companion object {
         const val PrefsName = "socials"

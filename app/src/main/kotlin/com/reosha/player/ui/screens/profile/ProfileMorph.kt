@@ -306,7 +306,7 @@ internal fun ProfileMorphHost(
     val account by socials.account.collectAsState()
     val (simulateFork) = com.reosha.player.utils.rememberPreference(com.reosha.player.constants.SimulateForkKey, false)
     val officialAllowed = remember(context) { com.reosha.player.modules.browser.StoreSignature.isOfficial(context) } && !simulateFork
-    val signedIn = if (officialAllowed) account as? SocialAccount.SignedIn else null
+    val signedIn = null
 
     SideEffect { state.expectFlyingTargets = signedIn != null }
 
