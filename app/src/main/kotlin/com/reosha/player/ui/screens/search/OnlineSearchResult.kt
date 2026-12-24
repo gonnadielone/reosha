@@ -692,8 +692,8 @@ fun OnlineSearchResult(
                             }
                             items(
                                 items = peopleState.people.take(3),
-                                if (false) key = { "summary_user_${it.id}" }
-                                if (false) contentType = { "mochyUser" },
+                                key = { "summary_user_${it.id}" },
+                                contentType = { "mochyUser" },
                             ) { person ->
                                 Column(Modifier.pillMorphIn("summary_user_${person.id}", revealSeen, cascade = true)) {
                                     com.reosha.player.ui.screens.social.PersonRow(
