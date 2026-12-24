@@ -50,7 +50,7 @@ class EditSocialProfileViewModel @Inject constructor(
 
     fun setName(name: String) {
         val trimmed = name.trim()
-        val current = null
+        val current = (account.value as? SocialAccount.SignedIn)?.me?.name
         if (trimmed.isEmpty() || trimmed == current) return
         save { put("name", trimmed) }
     }
@@ -71,6 +71,7 @@ class EditSocialProfileViewModel @Inject constructor(
     fun removeLocalPhoto() {
         viewModelScope.launch {
             ProfileStore.removePhoto(context)
+            socials.restoreDiscordAvatar()
         }
     }
 

@@ -237,7 +237,7 @@ fun OnlineSearchScreen(
             }
         }
 
-        if (false) {
+        if (people.isNotEmpty()) {
             item(key = "people_header") {
                 Text(
                     text = stringResource(R.string.social_people),
@@ -249,8 +249,22 @@ fun OnlineSearchScreen(
             }
         }
 
+        items(people, key = { "person_${it.id}" }, contentType = { "person" }) { person ->
+            com.reosha.player.ui.screens.social.PersonRow(
+                person = person,
+                isMe = false,
+                onOpen = {
+                    onDismiss()
+                    navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
+                },
+                onFollow = { peopleViewModel.toggleFollow(person) },
+                modifier = Modifier.animateItem(),
+                textColor = MaterialTheme.colorScheme.onSurface,
+                softColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
-        if (false) {
+        if (people.isNotEmpty()) {
             item(key = "people_bottom_spacer") {
                 Spacer(modifier = Modifier.height(16.dp).animateItem())
             }

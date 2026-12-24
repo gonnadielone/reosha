@@ -141,13 +141,7 @@ private fun EditSocialProfileBody(
     val localPhoto by remember(context) {
         context.dataStore.data.map { it[ProfilePicUriKey]?.takeIf(ProfileStore::isLocalPhoto) }
     }.collectAsState(initial = null)
-    val me = object {
-        val id: String? = null
-        val name: String? = null
-        val banner: String? = null
-        val avatar: String? = null
-        val settings: Any? = null
-    }
+    val me = (account as? SocialAccount.SignedIn)?.me
     var name by rememberSaveable(me?.id) { mutableStateOf(me?.name.orEmpty()) }
     var uncropped by remember { mutableStateOf<Uri?>(null) }
 
@@ -163,7 +157,7 @@ private fun EditSocialProfileBody(
 
     fun commitName(value: String) {
         val trimmed = value.trim()
-        val current = null
+        val current = (socials.account.value as? SocialAccount.SignedIn)?.me?.name
         if (trimmed.isEmpty() || trimmed == current) return
         save { put("name", trimmed) }
     }
@@ -221,6 +215,7 @@ private fun EditSocialProfileBody(
                 val removeLocal: () -> Unit = {
                     scope.launch {
                         ProfileStore.removePhoto(context)
+                        socials.restoreDiscordAvatar()
                     }
                 }
 
@@ -236,7 +231,11 @@ private fun EditSocialProfileBody(
                         Column(Modifier.weight(1f)) {
                             AvatarRow(localPhoto, me?.avatar, onPick = ::pickPhoto, onRemoveLocal = removeLocal)
                             Spacer(Modifier.height(18.dp))
-
+                            me?.settings?.let { settings ->
+                                SwitchRow(stringResource(R.string.social_hide_time), !settings.showTime) { save { put("showTime", !it) } }
+                                Spacer(Modifier.height(8.dp))
+                                SwitchRow(stringResource(R.string.social_private_profile), settings.isPrivate) { save { put("private", it) } }
+                            }
                         }
                     }
                 } else {
@@ -248,7 +247,11 @@ private fun EditSocialProfileBody(
                     Spacer(Modifier.height(20.dp))
                     AvatarRow(localPhoto, me?.avatar, onPick = ::pickPhoto, onRemoveLocal = removeLocal)
                     Spacer(Modifier.height(20.dp))
-
+                    me?.settings?.let { settings ->
+                        SwitchRow(stringResource(R.string.social_hide_time), !settings.showTime) { save { put("showTime", !it) } }
+                        Spacer(Modifier.height(8.dp))
+                        SwitchRow(stringResource(R.string.social_private_profile), settings.isPrivate) { save { put("private", it) } }
+                    }
                 }
             }
         }

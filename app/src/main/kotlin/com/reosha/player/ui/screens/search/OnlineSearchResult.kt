@@ -191,7 +191,7 @@ fun OnlineSearchResult(
     val suggestionState = if (searchActive && web == null) suggestionViewModel.viewState.collectAsState().value
         else com.reosha.player.viewmodels.SearchSuggestionViewState()
     val peopleViewModel: com.reosha.player.viewmodels.PeopleSearchViewModel = hiltViewModel()
-    val peopleState = com.reosha.player.viewmodels.PeopleSearchState()
+    val peopleState by peopleViewModel.state.collectAsState()
     val activeListState = rememberLazyListState()
 
     val listState = rememberLazyListState()
@@ -371,7 +371,7 @@ fun OnlineSearchResult(
                             SearchStatusMessage(
                                 message = stringResource(R.string.socials_offline),
                                 actionLabel = stringResource(R.string.retry),
-                                onAction = {},
+                                onAction = peopleViewModel::retry,
                             )
                         }
                         peopleState.people.isEmpty() -> item(key = "users_empty") {
@@ -390,7 +390,7 @@ fun OnlineSearchResult(
                                         onOpen = {
                                             navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
                                         },
-                                        onFollow = { {} },
+                                        onFollow = { peopleViewModel.toggleFollow(person) },
                                         textColor = SearchColors.Primary,
                                         softColor = SearchColors.Secondary,
                                     )
@@ -702,7 +702,7 @@ fun OnlineSearchResult(
                                         onOpen = {
                                             navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
                                         },
-                                        onFollow = { {} },
+                                        onFollow = { peopleViewModel.toggleFollow(person) },
                                         textColor = SearchColors.Primary,
                                         softColor = SearchColors.Secondary,
                                     )
@@ -860,7 +860,7 @@ fun OnlineSearchResult(
                             topPadding = searchActiveTopPadding(),
                             people = peopleState.people,
                             myId = peopleState.myId,
-                            onToggleFollow = {},
+                            onToggleFollow = peopleViewModel::toggleFollow,
                         )
                     }
                 }

@@ -306,7 +306,7 @@ internal fun ProfileMorphHost(
     val account by socials.account.collectAsState()
     val (simulateFork) = com.reosha.player.utils.rememberPreference(com.reosha.player.constants.SimulateForkKey, false)
     val officialAllowed = remember(context) { com.reosha.player.modules.browser.StoreSignature.isOfficial(context) } && !simulateFork
-    val signedIn = null
+    val signedIn = if (officialAllowed) account as? SocialAccount.SignedIn else null
 
     SideEffect { state.expectFlyingTargets = signedIn != null }
 
@@ -320,8 +320,8 @@ internal fun ProfileMorphHost(
             .onPlaced { state.target.root = it }
             .pointerInput(Unit) {},
     ) {
-        val displayName = idCardName(username)
-        val displayPhoto: Any? = photo
+        val displayName = signedIn?.me?.name?.takeIf { it.isNotBlank() } ?: idCardName(username)
+        val displayPhoto: Any? = photo ?: signedIn?.me?.avatar
         val nameMaxWidth = maxWidth - HomeContentInset * 2
 
         ProfileBackdrop(state, dots = signedIn != null)

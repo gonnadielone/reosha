@@ -219,7 +219,7 @@ internal fun ListenTogetherHubBody(
     val account by socials.account.collectAsState()
     val (simulateFork) = rememberPreference(SimulateForkKey, false)
     val appPhoto by remember(context) { context.dataStore.data.map { it[ProfilePicUriKey] } }.collectAsState(initial = null)
-    val avatar = appPhoto?.takeIf { it.startsWith("https://") }
+    val avatar = (account as? SocialAccount.SignedIn)?.me?.avatar ?: appPhoto?.takeIf { it.startsWith("https://") }
     var status by remember(selected, simulateFork) { mutableStateOf<Pair<String, ServerCheck>?>(null) }
 
     LaunchedEffect(selected, local, simulateFork) {
@@ -589,7 +589,7 @@ internal fun RoomSheetBody(
     val room by together.room.collectAsState()
     val account by socials.account.collectAsState()
     val stageSettings by audioLab.stage.collectAsState()
-    val myAvatarFallback = null
+    val myAvatarFallback = (account as? SocialAccount.SignedIn)?.me?.avatar
 
     LaunchedEffect(together) {
         together.problems.collect { TopToaster.error(context.getString(problemText(it))) }

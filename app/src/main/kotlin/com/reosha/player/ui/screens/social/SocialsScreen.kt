@@ -107,7 +107,7 @@ internal fun SocialsContent(
     val (simulateFork) = rememberPreference(SimulateForkKey, false)
     val officialBuild = remember(context) { StoreSignature.isOfficial(context) }
     val blocked = !officialBuild || simulateFork || (account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
-    Crossfade(targetState = !blocked && false, animationSpec = tween(260), label = "socials") { signedIn ->
+    Crossfade(targetState = !blocked && account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
         if (signedIn) {
             SocialProfileContent(
                 navController = navController,
@@ -197,11 +197,11 @@ private fun SocialsLanding(
                 } else {
                     Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
                         DiscordCard(
-                            connecting = false,
+                            connecting = account is SocialAccount.Connecting,
                             onClick = ::signIn,
                         )
                         // for a phone that didn't come back from discord's page, the code it shows goes in here
-                        if (true) {
+                        if (account !is SocialAccount.Connecting) {
                             Spacer(Modifier.height(10.dp))
                             SocialPill(
                                 text = stringResource(R.string.paste_token_title),
@@ -247,7 +247,7 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
         if (connecting) {
             CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
         } else {
-            Icon(painterResource(R.drawable.person), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+            Icon(painterResource(R.drawable.discord), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
         }
         SocialText(stringResource(if (connecting) R.string.socials_connecting else R.string.socials_login_discord), 15.sp)
     }
@@ -288,7 +288,7 @@ private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modif
 
 internal fun problemText(problem: SocialProblem): Int = when (problem) {
     SocialProblem.Offline -> R.string.socials_offline
-    SocialProblem.Offline -> R.string.socials_discord_failed
+    SocialProblem.Discord -> R.string.socials_discord_failed
     SocialProblem.Server -> R.string.socials_server_failed
     SocialProblem.Unofficial -> R.string.socials_unofficial
 }
