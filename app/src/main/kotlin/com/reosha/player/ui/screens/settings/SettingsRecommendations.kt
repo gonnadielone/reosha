@@ -293,7 +293,7 @@ private val RecommendedOptions = listOf(
         titleRes = R.string.settings_rec_discord,
         pageRes = R.string.integrations,
         route = DiscordRoute,
-        icon = { painterResource(R.drawable.discord) },
+        icon = { painterResource(R.drawable.integration_discord) },
         applies = { it.prefs[DiscordAccessTokenKey].isNullOrEmpty() },
     ),
     RecommendedSetting(
