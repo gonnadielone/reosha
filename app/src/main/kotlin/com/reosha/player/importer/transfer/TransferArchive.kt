@@ -291,7 +291,8 @@ data class TransferManifest(
     companion object {
         /** null when the json isn't a transfer manifest at all */
         fun fromJson(json: JSONObject): TransferManifest? {
-            if (json.optString("format") != TransferArchive.Format) return null
+            val format = json.optString("format")
+            if (format != TransferArchive.Format && format != "reosha-transfer") return null
             return TransferManifest(
                 formatVersion = json.optInt("version"),
                 createdAt = json.optLong("createdAt"),
