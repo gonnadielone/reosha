@@ -706,38 +706,7 @@ internal fun SearchActiveContent(
         } else {
             var renderedSection = false
 
-            fun addPeopleSection() {
-                if (people.isEmpty()) return
-                val ruleAbove = renderedSection
-                renderedSection = true
-                item(key = "mochy_users_header") {
-                    ArrivingRow("mochy_users_header", revealSeen) {
-                        if (ruleAbove) Spacer(modifier = Modifier.height(10.dp))
-                        SearchSectionHeader(
-                            title = stringResource(R.string.search_category_users),
-                            ruleAbove = ruleAbove,
-                        )
-                    }
-                }
-                items(
-                    items = people,
-                    key = { "mochy_user_${it.id}" },
-                    contentType = { "mochyUser" },
-                ) { person ->
-                    ArrivingRow("mochy_user_${person.id}", revealSeen) {
-                        com.reosha.player.ui.screens.social.PersonRow(
-                            person = person,
-                            isMe = myId != null && person.id == myId,
-                            onOpen = {
-                                navController.navigate(com.reosha.player.ui.screens.social.SocialRoutes.profile(person.handle))
-                            },
-                            onFollow = { onToggleFollow?.invoke(person) },
-                            textColor = SearchColors.Primary,
-                            softColor = SearchColors.Secondary,
-                        )
-                    }
-                }
-            }
+            fun addPeopleSection() {}
 
             // searching with @handle puts Mochy Users straight at the top
             if (handleSearch) addPeopleSection()
