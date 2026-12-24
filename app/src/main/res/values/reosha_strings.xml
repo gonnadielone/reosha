@@ -1347,8 +1347,4 @@
     <string name="discord_custom_change">Change picture</string>
     <string name="discord_custom_note">Discord only shows pictures from the web, so Mochy puts yours on a free file host and shows it from there.</string>
     <string name="discord_custom_failed">Couldn\'t use that picture. Try another one.</string>
-
-    <string name="settings_rec_discord">Show what you\'re playing on Discord</string>
-    <string name="socials_connecting">Connecting to Mochy…</string>
-    <string name="socials_login_discord">Login and connect with discord</string>
 </resources>
