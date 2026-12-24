@@ -45,9 +45,9 @@ import com.reosha.player.ui.component.AppSwitch
 import com.reosha.player.ui.screens.settings.appmanager.GraphColors
 import com.reosha.player.ui.screens.settings.appmanager.appManagerRoute
 import com.reosha.player.ui.screens.settings.appmanager.title
-import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
-import com.reosha.player.ui.screens.settings.integrations.IntegrationSectionTitle
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCard
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordColors
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordSectionTitle
 import com.reosha.player.ui.screens.settings.integrations.navidrome.NavidromeSignInForm
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.utils.rememberPreference
@@ -98,23 +98,23 @@ fun IntegrationManageScreen(
 @Composable
 private fun UsedIn(serviceId: String, slots: Map<Slot, SlotView>, onOpen: (Slot) -> Unit) {
     val used = slots.values.filter { view -> view.rows.any { it.id == serviceId && !it.paused } }.map { it.slot }
-    IntegrationSectionTitle(stringResource(R.string.integration_used_in))
+    DiscordSectionTitle(stringResource(R.string.integration_used_in))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         used.forEach { slot ->
             Row(
-                Modifier.clip(CircleShape).background(IntegrationField).clickable { onOpen(slot) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                Modifier.clip(CircleShape).background(DiscordColors.Field).clickable { onOpen(slot) }.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(GraphColors.of(slot)))
                 Spacer(Modifier.width(7.dp))
-                Text(stringResource(slot.title), color = IntegrationPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(slot.title), color = DiscordColors.Primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
         Row(
-            Modifier.clip(CircleShape).background(IntegrationField).clickable { onOpen(Slot.Accounts) }.padding(horizontal = 12.dp, vertical = 7.dp),
+            Modifier.clip(CircleShape).background(DiscordColors.Field).clickable { onOpen(Slot.Accounts) }.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.slot_open_graph), color = IntegrationSecondary, fontSize = 13.sp)
+            Text(stringResource(R.string.slot_open_graph), color = DiscordColors.Secondary, fontSize = 13.sp)
         }
     }
 }
@@ -123,8 +123,8 @@ private fun UsedIn(serviceId: String, slots: Map<Slot, SlotView>, onOpen: (Slot)
 @Composable
 private fun WhatSyncs(serviceId: String) {
     val keys = syncKeysOf(serviceId) ?: return
-    IntegrationSectionTitle(stringResource(R.string.integration_what_syncs))
-    IntegrationCard {
+    DiscordSectionTitle(stringResource(R.string.integration_what_syncs))
+    DiscordCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SyncSwitch(stringResource(R.string.svc_sync_likes_title), keys[0])
             SyncSwitch(stringResource(R.string.svc_sync_playlists_title), keys[1])
@@ -137,7 +137,7 @@ private fun WhatSyncs(serviceId: String) {
 private fun SyncSwitch(title: String, key: Preferences.Key<Boolean>) {
     val (on, setOn) = rememberPreference(key, defaultValue = true)
     Row(Modifier.fillMaxWidth().clickable { setOn(!on) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = IntegrationPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(title, color = DiscordColors.Primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         AppSwitch(checked = on, onCheckedChange = setOn)
     }
 }

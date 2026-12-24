@@ -361,6 +361,9 @@ class MusicService :
     @Inject
     lateinit var scrobbler: Scrobbler
 
+    /** the Discord status; it does nothing until the user signs in on the Discord page */
+    @Inject
+    lateinit var discordPresence: com.reosha.player.discord.DiscordPresence
 
     /** source modules (Apple Music): asked for a stream before YouTube */
     @Inject
@@ -1009,6 +1012,8 @@ class MusicService :
         val cameBack = visible && !appInForegroundFlow.value
         appInForegroundFlow.value = visible
         updateFinePositionWake()
+        // the discord preview in settings skipped updates while hidden, so catch it up on the way back
+        if (cameBack) publishPresence()
     }
 
     private val screenStateReceiver = object : android.content.BroadcastReceiver() {
@@ -1148,7 +1153,7 @@ class MusicService :
             val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(getString(R.string.music_player))
                 .setContentText("")
-                .setSmallIcon(R.drawable.mochy_notification)
+                .setSmallIcon(R.drawable.reosha_notification)
                 .setContentIntent(pending)
                 .setOngoing(true)
                 .build()
@@ -1166,7 +1171,7 @@ class MusicService :
                 R.string.music_player
             )
                 .apply {
-                    setSmallIcon(R.drawable.mochy_notification)
+                    setSmallIcon(R.drawable.reosha_notification)
                 },
         )
         audioOutputs.onRouteChanged = ::applyOutputRoute
@@ -1336,6 +1341,7 @@ class MusicService :
                 val applied = com.reosha.player.songedit.SongEdits.applyTo(raw)
                 if (currentMediaMetadata.value != applied) {
                     currentMediaMetadata.value = applied
+                    publishPresence()
                 }
             }
         }
@@ -1348,6 +1354,7 @@ class MusicService :
                 }
 
                 // a status that didn't go through while offline goes now, not at the next song
+                if (isConnected) discordPresence.nudge()
             }
         }
 
@@ -1578,8 +1585,11 @@ class MusicService :
              secondaryPlayer?.setOffloadEnabled(useOffload)
         }
 
+        // the artist picture and codec turn up a moment after the song starts, so discord waits for them
+        currentSong.collect(scope) { publishPresence() }
         streamFacts.map { facts -> player.currentMediaItem?.mediaId?.let { facts[it] } }
             .distinctUntilChanged()
+            .collect(scope) { publishPresence() }
 
         dataStore.data
             .map { prefs ->
@@ -3876,6 +3886,7 @@ class MusicService :
                 Player.EVENT_POSITION_DISCONTINUITY,
             )
         ) {
+            publishPresence()
         }
 
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
@@ -4011,6 +4022,8 @@ class MusicService :
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
         super.onPlaybackParametersChanged(playbackParameters)
         if (!crossmixDirector.isTransitioning) scheduleCrossfade()
+        // a faster song ends sooner: Discord's bar has to know
+        publishPresence()
     }
 
     private fun getHttpResponseCode(error: PlaybackException): Int? {
@@ -4515,10 +4528,49 @@ class MusicService :
             scope.launch {
                 val url = withContext(Dispatchers.IO) { CatalogBackend.artist(artist.id).getOrNull()?.artist?.thumbnail } ?: return@launch
                 artistPhotos[artist.id] = url
+                publishPresence()
             }
         }
         return null
     }
+
+    /** Tells the Discord status what's playing; it ignores this when Discord isn't signed in or is off. */
+    private fun publishPresence() {
+        val presenceActive = discordPresence.isActive
+        // skip presence work in the background when discord is off, while keeping the foreground preview current
+        if (!presenceActive && !appInForegroundFlow.value) return
+        val rawMetadata = player.currentMetadata
+        val state = player.playbackState
+        if (rawMetadata == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
+            discordPresence.update(null)
+            return
+        }
+        val metadata = com.reosha.player.songedit.SongEdits.applyTo(rawMetadata)
+        // the library's record lags a moment behind a song change; use it only once it's this song
+        val song = currentSong.value?.takeIf { it.id == metadata.id }
+        val facts = streamFacts.value[metadata.id]
+        discordPresence.update(
+            com.reosha.player.discord.NowPlaying(
+                mediaId = metadata.id,
+                title = metadata.title,
+                artist = metadata.artists.joinToString { it.name },
+                album = metadata.album?.title?.takeIf { it.isNotBlank() } ?: song?.song?.albumName?.takeIf { it.isNotBlank() },
+                artworkUrl = metadata.thumbnailUrl,
+                artistArtworkUrl = song?.artists?.firstNotNullOfOrNull { it.thumbnailUrl }
+                    ?: if (presenceActive) artistPhotoFor(song?.artists) else null,
+                durationMs = player.duration.takeIf { it > 0 } ?: (metadata.duration * 1000L),
+                positionMs = player.currentPosition,
+                readAtMs = System.currentTimeMillis(),
+                speed = player.playbackParameters.speed,
+                // buffering with play pressed still counts as playing, so the status doesn't flicker
+                isPlaying = player.playWhenReady,
+                quality = facts?.describe(song?.format?.takeIf { !facts.fromModule }),
+                isYouTube = song?.song?.isLocal != true && metadata.localUri == null,
+            ),
+        )
+    }
+
+    // true when the cache has every byte asked for, so a finished download plays offline instead of going online
     private fun holdsWhole(cache: SimpleCache, mediaId: String, dataSpec: DataSpec): Boolean {
         if (!cache.isCached(mediaId, dataSpec.position, 1L)) return false
         val length = requiredCachedBytes(dataSpec.position, dataSpec.length) {
@@ -4604,7 +4656,7 @@ class MusicService :
                 )
             }
             val notification = NotificationCompat.Builder(this, ERROR_CHANNEL_ID)
-                .setSmallIcon(R.drawable.mochy_notification)
+                .setSmallIcon(R.drawable.reosha_notification)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -5377,6 +5429,7 @@ class MusicService :
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk(onlyChanges = false, surviveCancel = true)
         }
+        discordPresence.update(null)
         // sends the last stretch of the song that was playing while the player can still say where it stopped
         playReporter.onSongStop()
         connectivityObserver.unregister()

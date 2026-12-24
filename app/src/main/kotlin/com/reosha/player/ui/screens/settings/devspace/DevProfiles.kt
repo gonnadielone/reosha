@@ -46,6 +46,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import com.reosha.player.R
+import com.reosha.player.core.updater.DiscordUrl
 import com.reosha.player.core.updater.InstagramUrl
 import com.reosha.player.core.updater.ThreadsUrl
 import com.reosha.player.ui.component.LocalZoomOutOverlayState
@@ -76,6 +77,7 @@ internal val DevPeople = listOf(
         takesDonations = true,
         socials = listOf(
             DevSocial("Instagram", InstagramUrl),
+            DevSocial("Discord", DiscordUrl),
             DevSocial("Threads", ThreadsUrl),
         ).filter { it.url.isNotBlank() },
     ),

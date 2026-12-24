@@ -46,8 +46,8 @@ import com.reosha.player.module.IntegrationAlbum
 import com.reosha.player.module.IntegrationPlaylist
 import com.reosha.player.module.IntegrationTrack
 import com.reosha.player.ui.component.DefaultDialog
-import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCard
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordColors
 import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.viewmodels.CollectionPreview
 
@@ -181,7 +181,7 @@ internal fun AllTimeHistorySection(
             ).joinToString(" · ")
             val busy = busyTrackKey == trackBusyKey(track)
 
-            IntegrationCard {
+            DiscordCard {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -194,7 +194,7 @@ internal fun AllTimeHistorySection(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = track.title,
-                            color = if (busy) IntegrationSecondary else IntegrationPrimary,
+                            color = if (busy) DiscordColors.Secondary else DiscordColors.Primary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -203,7 +203,7 @@ internal fun AllTimeHistorySection(
                         if (sub.isNotBlank()) {
                             Text(
                                 text = sub,
-                                color = IntegrationSecondary,
+                                color = DiscordColors.Secondary,
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -216,7 +216,7 @@ internal fun AllTimeHistorySection(
                             Icon(
                                 painter = painterResource(R.drawable.radio),
                                 contentDescription = stringResource(R.string.svc_integration_smart_radio),
-                                tint = IntegrationSecondary,
+                                tint = DiscordColors.Secondary,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -226,7 +226,7 @@ internal fun AllTimeHistorySection(
                             Icon(
                                 painter = painterResource(R.drawable.link),
                                 contentDescription = stringResource(R.string.svc_integration_copy_link),
-                                tint = IntegrationSecondary,
+                                tint = DiscordColors.Secondary,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -249,7 +249,7 @@ internal fun CollectionItemCard(
     onCopyLink: (String) -> Unit,
     onImport: () -> Unit,
 ) {
-    IntegrationCard {
+    DiscordCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -261,7 +261,7 @@ internal fun CollectionItemCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = IntegrationPrimary,
+                    color = DiscordColors.Primary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -270,7 +270,7 @@ internal fun CollectionItemCard(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        color = IntegrationSecondary,
+                        color = DiscordColors.Secondary,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -286,7 +286,7 @@ internal fun CollectionItemCard(
                     Icon(
                         painter = painterResource(R.drawable.link),
                         contentDescription = stringResource(R.string.svc_integration_copy_link),
-                        tint = IntegrationSecondary,
+                        tint = DiscordColors.Secondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -323,7 +323,7 @@ internal fun ArtworkTile(
             modifier = Modifier
                 .size(sizeDp.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(IntegrationField),
+                .background(DiscordColors.Field),
         )
     } else {
         Box(
@@ -331,7 +331,7 @@ internal fun ArtworkTile(
             modifier = Modifier
                 .size(sizeDp.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(IntegrationField),
+                .background(DiscordColors.Field),
         ) {
             Icon(
                 painter = painterResource(fallbackIcon),
@@ -345,10 +345,10 @@ internal fun ArtworkTile(
 
 @Composable
 internal fun EmptyStateCard(message: String) {
-    IntegrationCard {
+    DiscordCard {
         Text(
             text = message,
-            color = IntegrationSecondary,
+            color = DiscordColors.Secondary,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -471,7 +471,7 @@ internal fun PreviewTrackRow(
     ) {
         Text(
             text = "$index",
-            color = IntegrationSecondary,
+            color = DiscordColors.Secondary,
             fontSize = 11.sp,
             modifier = Modifier.width(24.dp),
         )

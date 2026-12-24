@@ -27,6 +27,7 @@ import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.screens.settings.importsync.YouTubeSyncRoute
 import com.reosha.player.ui.screens.settings.importsync.rememberYouTubeSignedIn
 import com.reosha.player.ui.screens.settings.integrations.backup.BackupRoute
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordRoute
 import com.reosha.player.utils.rememberPreference
 import com.reosha.player.viewmodels.ModulesViewModel
 
@@ -79,6 +80,12 @@ fun IntegrationsScreen(navController: NavController, modules: ModulesViewModel =
                     onClick = { navController.navigate(appManagerRoute(Slot.Accounts)) },
                 )
             }
+            IntegrationRow(
+                name = "Discord",
+                description = stringResource(R.string.integration_discord_desc),
+                icon = R.drawable.integration_discord,
+                onClick = { navController.navigate(DiscordRoute) },
+            )
             IntegrationRow(
                 name = ScrobbleSite.LASTFM.label,
                 description = stringResource(R.string.integration_scrobbling_desc, ScrobbleSite.LASTFM.label),

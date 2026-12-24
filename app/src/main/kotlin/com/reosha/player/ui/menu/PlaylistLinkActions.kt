@@ -91,7 +91,7 @@ internal fun rememberPlaylistLinkDeps(): Pair<SharedPlaylists, Boolean> {
     val sharedPlaylists = entry.sharedPlaylists()
     val account by socials.account.collectAsState()
     val (simulateFork) = rememberPreference(SimulateForkKey, false)
-    val canCreate = false
+    val canCreate = !simulateFork && OfficialApp.isAllowed(context) && account is SocialAccount.SignedIn
     return sharedPlaylists to canCreate
 }
 

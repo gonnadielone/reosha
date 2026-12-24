@@ -265,8 +265,10 @@ private fun ClearButtons(viewModel: StorageViewModel, downloadCount: Int, usage:
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val gifRefresh = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val gifs = remember { object { val count = 0; val bytes = 0L } }
-
+    // how much room the canvas gifs for discord take, measured again after a clear
+    val gifs by androidx.compose.runtime.produceState(com.reosha.player.discord.CanvasGifStore.Stats(0L, 0), gifRefresh.intValue, busy) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.reosha.player.discord.CanvasGifStore.stats(context) }
+    }
     val gifTitle = stringResource(R.string.storage_clear_canvas_gifs_title)
     val gifMessage = stringResource(R.string.storage_clear_canvas_gifs_message)
     val gifAction = stringResource(R.string.storage_clear_canvas_gifs_action)
@@ -307,7 +309,7 @@ private fun ClearButtons(viewModel: StorageViewModel, downloadCount: Int, usage:
             onClick = {
                 menuState.showConfirm(gifTitle, gifMessage, gifAction) {
                     scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-
+                        com.reosha.player.discord.CanvasGifStore.clear(context)
                         gifRefresh.intValue++
                     }
                 }

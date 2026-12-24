@@ -81,7 +81,7 @@ fun ControllingPill(
     // when a listen together session is active, show listener avatar circles in place of the remote device pill
     if (room != null) {
         val active = room ?: shownRoom
-        val myFallback = null
+        val myFallback = (account as? SocialAccount.SignedIn)?.me?.avatar
         AnimatedVisibility(
             visible = !sheets.isVisible && !menuState.isVisible && active != null,
             enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 500f), initialScale = 0.6f),

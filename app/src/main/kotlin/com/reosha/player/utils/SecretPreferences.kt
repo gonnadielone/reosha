@@ -8,6 +8,10 @@ import com.reosha.player.constants.AuthUserKey
 import com.reosha.player.constants.DataSyncIdKey
 import com.reosha.player.constants.PageIdKey
 import com.reosha.player.constants.DeeplApiKey
+import com.reosha.player.constants.DiscordAccessTokenKey
+import com.reosha.player.constants.DiscordLoginStateKey
+import com.reosha.player.constants.DiscordLoginVerifierKey
+import com.reosha.player.constants.DiscordRefreshTokenKey
 import com.reosha.player.constants.InnerTubeCookieKey
 import com.reosha.player.constants.LastFMSessionKey
 import com.reosha.player.constants.LibreFmSessionKey
@@ -85,6 +89,10 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             DataSyncIdKey,
             AuthUserKey,
             PageIdKey,
+            DiscordAccessTokenKey,
+            DiscordRefreshTokenKey,
+            DiscordLoginStateKey,
+            DiscordLoginVerifierKey,
             LastFMSessionKey,
             LibreFmSessionKey,
             ListenBrainzTokenKey,

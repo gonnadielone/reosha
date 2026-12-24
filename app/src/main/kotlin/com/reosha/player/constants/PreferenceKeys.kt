@@ -424,7 +424,37 @@ val BlockAudioCaptureKey = booleanPreferencesKey("blockAudioCapture")
 val AllowHttpKey = booleanPreferencesKey("allowHttp")
 val AllowLocalNetworkKey = booleanPreferencesKey("allowLocalNetwork")
 
+// discord is signed in on its own page in the browser so mochy only ever holds a token discord gave it for this, never the password or login token
+val DiscordAccessTokenKey = stringPreferencesKey("discordAccessToken")
+val DiscordRefreshTokenKey = stringPreferencesKey("discordRefreshToken")
+val DiscordTokenExpiresAtKey = longPreferencesKey("discordTokenExpiresAt")
+/** the signed-in account's name, picture, banner and bio, as JSON, for the profile preview */
+val DiscordProfileKey = stringPreferencesKey("discordProfile")
+/** a login started in the browser, kept on disk in case Android closes Mochy meanwhile */
+val DiscordLoginStateKey = stringPreferencesKey("discordLoginState")
+val DiscordLoginVerifierKey = stringPreferencesKey("discordLoginVerifier")
+
+val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
+val DiscordActivityTypeKey = stringPreferencesKey("discordActivityType")
+val DiscordRefreshSecondsKey = intPreferencesKey("discordPresenceRefreshSeconds")
+val DiscordActivityNameKey = stringPreferencesKey("discordPresenceName")
+val DiscordDetailsKey = stringPreferencesKey("discordPresenceDetails")
+val DiscordStateKey = stringPreferencesKey("discordPresenceState")
+val DiscordLargeTextKey = stringPreferencesKey("discordPresenceLargeText")
+val DiscordSmallTextKey = stringPreferencesKey("discordPresenceSmallText")
+val DiscordLargeImageKey = stringPreferencesKey("discordPresenceLargeImage")
+val DiscordSmallImageKey = stringPreferencesKey("discordPresenceSmallImage")
+// the pictures picked for "your own picture", kept as files in mochy's own folder
+val DiscordLargeCustomImageKey = stringPreferencesKey("discordPresenceLargeCustomImage")
+val DiscordSmallCustomImageKey = stringPreferencesKey("discordPresenceSmallCustomImage")
+val DiscordSpinSecondsKey = intPreferencesKey("discordPresenceSpinSeconds")
+val DiscordSpinFpsKey = intPreferencesKey("discordPresenceSpinFps")
+val DiscordButton1TextKey = stringPreferencesKey("discordPresenceButton1Text")
+val DiscordButton1TargetKey = stringPreferencesKey("discordPresenceButton1Target")
+val DiscordButton2TextKey = stringPreferencesKey("discordPresenceButton2Text")
+val DiscordButton2TargetKey = stringPreferencesKey("discordPresenceButton2Target")
 // the status comes down the moment the music pauses, instead of staying up frozen for ten minutes
+val DiscordClearOnPauseKey = booleanPreferencesKey("discordPresenceClearOnPause")
 
 val EnableGoogleCastKey = booleanPreferencesKey("enableGoogleCast")
 
@@ -1501,6 +1531,8 @@ val DonateOpenPromptAtKey = longPreferencesKey("donateOpenPromptAt")
 // one-off lyrics cache clears (App.kt). raise LyricsCacheWipeGeneration to clear it again in a later release
 val LyricsCacheWipeKey = intPreferencesKey("lyricsCacheWipe")
 const val LyricsCacheWipeGeneration = 1
+val DiscordCanvasFpsKey = intPreferencesKey("discordPresenceCanvasFps")
+val DiscordCanvasSizeKey = intPreferencesKey("discordPresenceCanvasSize")
 
 // which version of the module store's terms was agreed to; 0 means never, and a newer version asks again
 val ModuleStoreTermsKey = intPreferencesKey("moduleStoreTerms")

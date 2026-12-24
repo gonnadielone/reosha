@@ -199,7 +199,7 @@ internal object ScriptSecurityScanner {
             (R.string.s3_scan_rule_yt_cookies to "references YouTube login cookies"),
         Regex("""cloud_backup_account|\.vault_k|mochy_secrets|SecretVault|SecretPreferences""", RegexOption.IGNORE_CASE) to
             (R.string.s3_scan_rule_secret_vault to "targets Mochy secret storage"),
-        Regex("""webdav[_-]?(pass|pwd|password|user|auth)|proxyPassword""", RegexOption.IGNORE_CASE) to
+        Regex("""webdav[_-]?(pass|pwd|password|user|auth)|proxyPassword|discordAccessToken|discordRefreshToken""", RegexOption.IGNORE_CASE) to
             (R.string.s3_scan_rule_saved_tokens to "targets saved account passwords/tokens"),
         Regex("""settings\.preferences_pb|/data/data/|/data/user/|shared_prefs|no_backup""", RegexOption.IGNORE_CASE) to
             (R.string.s3_scan_rule_private_files to "probes private app files"),

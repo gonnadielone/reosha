@@ -702,6 +702,10 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
+    composable(com.reosha.player.ui.screens.settings.integrations.discord.DiscordRoute) {
+        com.reosha.player.ui.screens.settings.integrations.discord.DiscordScreen(navController = navController)
+    }
+
     composable(com.reosha.player.ui.screens.social.SocialRoutes.Socials) {
         val menuState = LocalMenuState.current
         com.reosha.player.ui.screens.social.SocialsScreen(
@@ -948,6 +952,23 @@ fun NavGraphBuilder.navigationBuilder(
             viewModel = hiltViewModel(browser),
         )
     }
+    composable(
+        route = com.reosha.player.ui.screens.settings.modules.ModuleStoreRoutePattern,
+        arguments = listOf(navArgument("post") { type = NavType.StringType }),
+        enterTransition = CoverEnter,
+        popExitTransition = CoverPopExit,
+    ) { entry ->
+        // the store page borrows the browser's list, so opening a module never waits on the feed again
+        val browser = remember(entry) { navController.getBackStackEntry(com.reosha.player.ui.screens.settings.modules.ModuleBrowserRoute) }
+        CompositionLocalProvider(LocalNavAnimatedContentScope provides this) {
+            com.reosha.player.ui.screens.settings.modules.ModuleStoreScreen(
+                navController = navController,
+                post = entry.arguments?.getString("post").orEmpty(),
+                viewModel = hiltViewModel(browser),
+            )
+        }
+    }
+
     composable(
         route = com.reosha.player.ui.screens.settings.modules.ModuleRoutePattern,
         arguments = listOf(navArgument("id") { type = NavType.StringType }),

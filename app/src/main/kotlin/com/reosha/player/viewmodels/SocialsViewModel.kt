@@ -24,9 +24,9 @@ class SocialsViewModel @Inject constructor(
     }
 
     /** Signs straight in when discord already is; otherwise hands back discord's page to open, and finishing there carries on by itself. */
-    suspend fun signIn(): Uri? = null
+    suspend fun signIn(): Uri? = if (socials.connect()) null else socials.discordLoginUri()
 
-    fun cancelWaiting() {}
+    fun cancelWaiting() = socials.cancelDiscordWait()
 
-    suspend fun pasteCode(code: String): String? = null
+    suspend fun pasteCode(code: String): String? = socials.pasteDiscordCode(code)
 }

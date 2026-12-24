@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,6 +73,11 @@ import com.reosha.player.ui.component.LocalZoomOutOverlayState
 import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.component.TopToaster
 import com.reosha.player.ui.screens.settings.integrations.IntegrationPageSubtitle
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCard
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCardTitle
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordColors
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordSectionTitle
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordSwitchCard
 import com.reosha.player.ui.theme.CircleShape
 import com.reosha.player.ui.theme.RoundedCornerShape
 import com.reosha.player.utils.SyncState
@@ -82,38 +85,6 @@ import com.reosha.player.utils.SyncStatus
 import com.reosha.player.utils.rememberPreference
 import com.reosha.player.viewmodels.ImportSyncViewModel
 import kotlinx.coroutines.launch
-
-@Composable
-private fun DiscordCard(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF3F3F3),
-        shadowElevation = 1.dp,
-    ) { content }
-}
-
-@Composable
-private fun DiscordCardTitle(text: String) {
-    Text(text = text, color = Color(0xFF007AFF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-private fun DiscordSectionTitle(text: String) {
-    Text(text = text, color = Color(0xFF007AFF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 12.dp))
-}
-
-@Composable
-private fun DiscordSwitchCard(title: String, description: String, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1A1A1A))
-            if (description.isNotBlank()) Text(description, fontSize = 12.sp, color = Color(0xFF555555))
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-    }
-}
-
 
 private val YouTubeBrandRed = Color(0xFFFF0000)
 private val StatusGreen = Color(0xFF34C759)
@@ -237,7 +208,7 @@ fun YouTubeSyncScreen(
                     }
                     Text(
                         text = stringResource(R.string.yt_integration_hold_desc),
-                        color = Color(0xFF555555),
+                        color = DiscordColors.Secondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 6.dp),
@@ -296,7 +267,7 @@ fun YouTubeSyncScreen(
                 DiscordCardTitle(stringResource(R.string.yt_integration_filter_active_title))
                 Text(
                     text = stringResource(R.string.yt_integration_filter_active_desc),
-                    color = Color(0xFF555555),
+                    color = DiscordColors.Secondary,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 4.dp),
@@ -570,7 +541,7 @@ private fun YouTubeSignedOutCard() {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.yt_integration_not_signed_in),
-                    color = Color(0xFF007AFF),
+                    color = DiscordColors.Primary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -578,7 +549,7 @@ private fun YouTubeSignedOutCard() {
                 )
                 Text(
                     text = stringResource(R.string.yt_integration_not_signed_in_desc),
-                    color = Color(0xFF555555),
+                    color = DiscordColors.Secondary,
                     fontSize = 12.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -609,7 +580,7 @@ private fun YouTubeLiveSyncCard(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = label.ifBlank { stringResource(R.string.yt_sync_now_title) },
-                    color = Color(0xFF007AFF),
+                    color = DiscordColors.Primary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
@@ -635,7 +606,7 @@ private fun YouTubeLiveSyncCard(
             ) {
                 Text(
                     text = message,
-                    color = Color(0xFF007AFF),
+                    color = DiscordColors.Primary,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     modifier = Modifier.weight(1f),
@@ -665,7 +636,7 @@ private fun StatusPill(text: String, dotColor: Color?) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(CircleShape)
-            .background(Color(0xFFF3F3F3))
+            .background(DiscordColors.Field)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         if (dotColor != null) {
@@ -679,7 +650,7 @@ private fun StatusPill(text: String, dotColor: Color?) {
         }
         Text(
             text = text,
-            color = Color(0xFF007AFF).copy(alpha = 0.85f),
+            color = DiscordColors.Primary.copy(alpha = 0.85f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -738,7 +709,7 @@ private fun SecondaryPillButton(
             .fillMaxWidth()
             .height(40.dp)
             .clip(CircleShape)
-            .background(Color(0xFFF3F3F3))
+            .background(DiscordColors.Field)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp),
@@ -768,7 +739,7 @@ private fun QuickActionCard(
         modifier = modifier
             .height(46.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFE8E8E8))
+            .background(DiscordColors.Card)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp),
@@ -782,7 +753,7 @@ private fun QuickActionCard(
         Spacer(Modifier.width(8.dp))
         Text(
             text = title,
-            color = Color(0xFF007AFF),
+            color = DiscordColors.Primary,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -814,7 +785,7 @@ private fun ActionRowCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(if (destructive) StatusRed.copy(alpha = 0.16f) else Color(0xFFF3F3F3)),
+                    .background(if (destructive) StatusRed.copy(alpha = 0.16f) else DiscordColors.Field),
             ) {
                 Icon(
                     painter = painterResource(icon),
@@ -827,7 +798,7 @@ private fun ActionRowCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = if (destructive) StatusRed else Color(0xFF007AFF),
+                    color = if (destructive) StatusRed else DiscordColors.Primary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -835,7 +806,7 @@ private fun ActionRowCard(
                 )
                 Text(
                     text = description,
-                    color = Color(0xFF555555),
+                    color = DiscordColors.Secondary,
                     fontSize = 12.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

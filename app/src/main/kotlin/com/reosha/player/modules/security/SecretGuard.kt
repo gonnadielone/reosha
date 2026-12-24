@@ -109,7 +109,7 @@ internal object SecretGuard {
     private val ProbePatterns = listOf(
         "innertube", "sapisid", "papisid", "webdav", "cloud_backup", "mochy_secrets",
         "vault_k", "secretvault", "secretpreferences", "settings.preferences",
-        "lastfmsession", "librefmsession",
+        "discordaccess", "discordrefresh", "lastfmsession", "librefmsession",
         "openrouter", "deeplapi", "proxypassword", "turnstilebypass",
         "module_browser", "shared_prefs", "no_backup",
     )

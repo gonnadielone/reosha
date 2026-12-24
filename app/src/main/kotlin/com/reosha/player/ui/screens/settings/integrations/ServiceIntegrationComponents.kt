@@ -48,9 +48,9 @@ import com.reosha.player.ui.component.DefaultDialog
 import com.reosha.player.ui.component.LocalZoomOutOverlayState
 import com.reosha.player.ui.component.SubSettingsScaffold
 import com.reosha.player.ui.screens.settings.importsync.PendingImportHost
-import com.reosha.player.ui.screens.settings.integrations.IntegrationCard
-import com.reosha.player.ui.screens.settings.integrations.IntegrationColors
-import com.reosha.player.ui.screens.settings.integrations.IntegrationSectionTitle
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordCard
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordColors
+import com.reosha.player.ui.screens.settings.integrations.discord.DiscordSectionTitle
 import com.reosha.player.ui.screens.settings.modules.ModulesRoute
 import com.reosha.player.ui.screens.settings.modules.moduleRoute
 import com.reosha.player.ui.screens.settings.modules.showModuleSignInSheet
@@ -165,7 +165,7 @@ internal fun ServiceIntegrationPage(
                         .fillMaxWidth()
                         .height(48.dp)
                         .clip(CircleShape)
-                        .background(if (syncing) IntegrationFieldSelected else Color.White)
+                        .background(if (syncing) DiscordColors.FieldSelected else Color.White)
                         .clickable(enabled = !syncing, onClick = viewModel::syncNow),
                 ) {
                     if (syncing) {
@@ -206,7 +206,7 @@ internal fun ServiceIntegrationPage(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = msg,
-                        color = IntegrationSecondary,
+                        color = DiscordColors.Secondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -264,7 +264,7 @@ internal fun ServiceIntegrationPage(
 
         // Signed-in library explorer (Playlists / Albums / All-Time History)
         if (isSignedIn) {
-            IntegrationSectionTitle(title)
+            DiscordSectionTitle(title)
             ServiceSegmentedTabs(
                 selected = state.selectedTab,
                 onSelect = viewModel::selectTab,
@@ -274,7 +274,7 @@ internal fun ServiceIntegrationPage(
 
             when {
                 state.loadingTab && !hasContentForTab(state) -> {
-                    IntegrationCard {
+                    DiscordCard {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
@@ -290,7 +290,7 @@ internal fun ServiceIntegrationPage(
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = stringResource(R.string.svc_integration_loading, title),
-                                color = IntegrationSecondary,
+                                color = DiscordColors.Secondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -299,10 +299,10 @@ internal fun ServiceIntegrationPage(
                 }
 
                 state.tabError != null -> {
-                    IntegrationCard {
+                    DiscordCard {
                         Text(
                             text = state.tabError.orEmpty(),
-                            color = IntegrationSecondary,
+                            color = DiscordColors.Secondary,
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                         )
@@ -363,7 +363,7 @@ internal fun ServiceIntegrationPage(
             Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.svc_integration_signed_out_hint),
-                color = IntegrationSecondary,
+                color = DiscordColors.Secondary,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 textAlign = TextAlign.Center,

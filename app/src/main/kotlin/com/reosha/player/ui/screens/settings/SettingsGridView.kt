@@ -333,7 +333,7 @@ internal fun LazyListScope.settingsGridItems(
                     modifier = Modifier.fillMaxWidth(),
                     artwork = {
                         Image(
-                            painter = rememberResourcePainter(R.drawable.puzzle),
+                            painter = rememberResourcePainter(R.drawable.mochy_discord),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
@@ -538,7 +538,7 @@ internal fun SettingsGridContent(
                     modifier = Modifier.fillMaxWidth(),
                     artwork = {
                         Image(
-                            painter = rememberResourcePainter(R.drawable.puzzle),
+                            painter = rememberResourcePainter(R.drawable.mochy_discord),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier

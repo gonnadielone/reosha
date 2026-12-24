@@ -73,6 +73,7 @@ import coil3.request.transformations
 import com.reosha.player.R
 import com.reosha.player.constants.ModuleStoreTermsKey
 import com.reosha.player.constants.UsernameKey
+import com.reosha.player.core.updater.DiscordUrl
 import com.reosha.player.modules.ModuleEntry
 import com.reosha.player.modules.ModuleRegistry.LinkCheck
 import com.reosha.player.modules.browser.FeedInstall
@@ -233,7 +234,7 @@ fun ModuleBrowserScreen(
                         slideWidth = pageWidth,
                     )
                     else -> item(key = "note", contentType = "note") {
-                        StoreMessage(current, onSignIn = { if (termsAccepted < StoreTermsVersion) welcome() else signIn() }, onPasteToken = ::pasteToken, onRetry = viewModel::reload, onJoin = { link -> context.openDevUrl(link ?: "https://github.com/realidkroo/mochy-music") })
+                        StoreMessage(current, onSignIn = { if (termsAccepted < StoreTermsVersion) welcome() else signIn() }, onPasteToken = ::pasteToken, onRetry = viewModel::reload, onJoin = { link -> context.openDevUrl(link ?: DiscordUrl) })
                     }
                 }
                 if (person != null) {
