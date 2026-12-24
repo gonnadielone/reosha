@@ -29,6 +29,7 @@ import javax.inject.Singleton
 
 sealed interface SocialAccount {
     data object SignedOut : SocialAccount
+    data class SignedIn(val me: SocialProfile? = null) : SocialAccount
     data class Failed(val problem: SocialProblem) : SocialAccount
 }
 
@@ -59,6 +60,8 @@ class Socials @Inject constructor(
     suspend fun signOut() {
         forgetSession()
     }
+
+    fun restoreDiscordAvatar() {}
 
     suspend fun deleteProfile(): Boolean = false
 
